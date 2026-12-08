@@ -1,0 +1,17 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Always-on rules: loaded into every session (primary agents and sub-agents) after AGENTS.md.
+  // Conditional rules (nest-conventions) are NOT listed here; AGENTS.md says when to read them.
+  "instructions": [
+    ".opencode/rules/all-for-harness.md",
+    ".opencode/rules/graphify-first.md",
+    ".opencode/rules/babylon-gate.md",
+    ".opencode/rules/persisted-tester.md",
+    ".opencode/rules/dont-write-env.md",
+    ".opencode/rules/enforces-english.md",
+    ".opencode/rules/less-talk.md",
+    ".opencode/rules/llm-payloads-toon.md",
+    ".opencode/rules/api-pydantic-schemas.md",
+    ".opencode/rules/python-uv-package-manager.md"
+  ]
+}

@@ -1,13 +1,13 @@
 ---
 name: sistina-arch
 description: >-
-  Graphify companion that renders a truthful interactive HTML mirror of the
-  workspace: file-level nodes plus visible complex excerpts (handlers, hubs,
-  branches), including orphans and dead code. Asks via AskQuestion whether
-  more symbol-level depth is needed. Reads graphify-out first, always
-  censuses the filesystem. Use when the user explicitly invokes it, asks for
-  a visual architecture map, a graphic mirror of what was built, or an HTML
-  diagram of the codebase.
+  Graphify companion that paints a truthful, readable architecture page of the
+  workspace: a layered system map, real flows step by step, module zooms,
+  hotspots, anomalies and a full file census. Small diagrams with a detail pane
+  instead of one dense canvas. Styled and delivered through abbelire
+  (amaterasu-paint). Reads graphify-out first, always censuses the filesystem.
+  Use when the user explicitly invokes it, asks for a visual architecture map, a
+  graphic mirror of what was built, or an HTML diagram of the codebase.
 disable-model-invocation: true
 license: MIT
 metadata:
@@ -16,186 +16,137 @@ metadata:
 
 # Sistina Arch
 
-Produce one self-contained interactive HTML that **mirrors this project's real constructions and relations**. Same intent as `legacy-explainer`, visual instead of harness docs.
+Produce one self-contained HTML page that lets a newcomer read this project's architecture in minutes: what the parts are, how a request travels, where the complexity and the dead weight sit. Same intent as `legacy-explainer`, visual instead of harness docs.
 
-Never invent topology. Never draw from README-only or guesswork. Never read `template.html` — inject it with the script.
+Two laws:
 
-Default deliverable is **not** a stack cartoon. It is always **every source file** plus **visible complex excerpts** (branching handlers, high-degree functions, state machines, atypical links). Folders are boundaries, not nodes. Orphans, dead code, and edge cases stay on the canvas.
+1. **Truth.** Never invent topology. Every node, wire and step maps to a real artefact or relation and cites its path. Every source file is accounted for in the census.
+2. **Legibility.** A diagram tells one story. Detail goes to the pane, a zoom or the census, never onto a denser canvas.
+
+## Depends on
+
+`abbelire` → `amaterasu-paint`. Read `.claude/skills/abbelire/SKILL.md` first: it fixes tokens, classes, skeleton and delivery, and scopes paint. This skill only decides **what** to draw; on conflict abbelire wins.
 
 ## Language
 
-All text and documents this skill creates must be written in **English**, even when the prompt, plan, or source document is in another language. Product names, paths, identifiers, and quoted user answers stay verbatim.
+All text this skill creates is in **English**, even when the prompt, plan or source is in another language. Product names, paths, identifiers and quoted user answers stay verbatim.
 
 ## When to use
 
-Apply **only when the user explicitly invokes this skill**, unless the same message says otherwise.
+Only when the user explicitly invokes this skill, unless the same message says otherwise. Out of scope: fictional systems, diagrams without project evidence, rewriting `docs/harness/`.
 
-Out of scope: drawing fictional systems, generic Mermaid beautify without project evidence, rewriting `docs/harness/`.
-
-## Execution order (mandatory)
+## Order (mandatory)
 
 ```
-0.  Evidence lock (graph + filesystem census — always)
-0b. Inventory: nodes, edges, live|orphan|dead|edge-case, complex excerpts
-0c. AskQuestion: default vs more depth (skip only if the invoke already fixes depth)
-1.  Choose diagram type (architecture is the default mirror)
-2.  Layout: directory bands, viewBox grows with counts
-3.  Author SVG (files + visible complex excerpts + islands; extra symbols if asked)
-4.  check.sh → repair diagnosed subjects only (4 rounds max)
-5.  inject.sh → HTML (guided views required for architecture)
-6.  Optional visual open
+0. Evidence lock (graph + filesystem census)
+1. Inventory: modules, relations, entry points, flows, hotspots, statuses
+2. Plan: one story per diagram
+3. Author the body
+4. build.sh → fix only what it names (4 rounds max)
+5. Visual check, then report
 ```
 
-## Step 0 — Evidence lock
+## 0 — Evidence lock
 
-**Stop and gather evidence before any SVG.**
-
-1. If `graphify-out/graph.json` **and** `graphify-out/GRAPH_REPORT.md` exist:
-   - Read `GRAPH_REPORT.md`.
-   - Query gaps: `graphify query "<question>" --graph graphify-out/graph.json`.
-   - Open source files the graph cites, to confirm.
-   - Evidence mode = `graph`.
-2. Else (`graphify-out/` missing, incomplete, or CLI absent):
-   - Evidence mode = `workspace-scan`.
-   - Say so in the HTML subtitle/cards and in the chat reply.
-3. **Always** census the workspace (even in `graph` mode): tree, entry points, configs, inter-module imports, routes/handlers, and source files **absent from the graph**. Skip `node_modules`, `.git`, `__pycache__`, `.venv`, `dist`, `build`.
+1. `graphify-out/graph.json` and `graphify-out/GRAPH_REPORT.md` exist → read the report, fill gaps with `graphify query "<question>" --graph graphify-out/graph.json`, confirm in the cited source. Evidence mode `graph`.
+2. Graph or CLI missing → follow the `graphify-first` rule (ask the user). Going on without it = evidence mode `workspace-scan`, stated on the board and in the reply.
+3. Always census: every source file, one path per line, to `<scratch>/census.txt` (`git ls-files`, minus vendored, generated, lock and binary files). Files on disk and absent from the graph count.
 4. Never proceed from assumption.
 
-Every node and edge must map to a real artefact/relation. Cite file paths on cards.
+## 1 — Inventory
 
-## Step 0b — Inventory
-
-Build a census before asking or drawing. Classify every source artefact:
+- **Modules**: real folders, packages, services and external dependencies, by exact name. No generic box (`Frontend`, `Services`) unless it is a real folder.
+- **Relations** between modules, with direction and kind (import, call, HTTP, queue, SQL).
+- **Entry points** and the flows they start (routes, jobs, CLI, consumers).
+- **Hotspots**: branching handlers, high-degree functions, state machines, atypical links, each with `path:symbol` and the reason.
+- **Statuses** to `<scratch>/status.tsv`, one line per flagged file: `path<TAB>status<TAB>evidence`.
 
 | Status | Meaning |
 |---|---|
-| `live` | Reachable from an entry point (omit `data-node-status` or set `live`) |
 | `orphan` | No edges, or on disk and missing from the graph |
-| `dead` | Exists but no entry point reaches it (import/call) |
-| `edge-case` | Error branches, flags, test-only or exception paths |
+| `dead` | No entry point reaches it |
+| `edge-case` | Error branch, flag, test-only or exception path |
 
-**Complex excerpts (required on the default map):** non-trivial recortes — branching handlers/routes, high-degree functions, state machines, atypical links. List them with parent file path. These become child nodes with `data-parent-id`.
+## 2 — Plan: one story per diagram
 
-Do **not** collapse files into a stack/module/language box (`Frontend`, `Python`, `npm`, `Services`). One node = one real artefact (source file, package folder with an entry, compose service, imported dependency by exact name).
-
-## Step 0c — Depth AskQuestion
-
-After inventory, **before** authoring SVG, one AskQuestion:
-
-- **Default (Recommended):** files + complex excerpts visible on the canvas
-- **More depth:** remaining public symbols (classes/functions/routes) and internal call/import edges
-
-Rules:
-
-- Do not offer a shallower option (no “stacks only”, no ~12-node cap).
-- Skip the question only if the invoking message already asks for extra depth — then go straight to that level.
-- Wait for the answer before drawing. Default choice = files + visible complex excerpts.
-- Complex excerpts are **never** hidden behind `data-detail="fine"`. Only the optional extra-depth symbols may use `data-detail="fine"`.
-- Extra depth extends the same map; do not restart as a cartoon.
-
-## Step 1 — Type router
-
-| Type | Use for |
+| Rule | Value |
 |---|---|
-| `architecture` | **Default mirror.** File-level graph + complex excerpts, directory boundaries, anomaly islands |
-| `workflow` | CI/CD, approvals, tool calls, runbooks found in the project |
-| `sequence` | One real call chain (API, cache miss, auth) |
-| `dataflow` | Pipelines, lineage, consumers found in the project |
-| `lifecycle` | State machines, retries, terminal outcomes found in the project |
+| Nodes per diagram | ≤ 12, aim for 5–9 |
+| Wires per diagram | ≤ 16 |
+| Over a cap | Group one level up (files → folder → parent) or split into a zoom. Never shrink text or grow the canvas to fit more. |
+| Reading direction | One per diagram: top → bottom lanes (`.band`) following dependency, or left → right for pipelines |
+| Accent | One `.wire-accent` path: the story. `.box-accent` on its start or subject. Everything else muted. |
+| Wires | Orthogonal, ≤ 2 bends, never through a box; reorder nodes before accepting a crossing. Label only what the endpoints do not imply (protocol, action). |
+| Labels | Title: human name, ≤ 24 chars. Sublabel (mono): path or pattern. Nothing else on the box. |
+| Geometry | viewBox width 760; boxes 110–240 × 44–68; gaps ≥ 24; lane label at the left, 11px mono |
 
-Read [reference.md](reference.md) for layout recipes of the chosen type. Read [examples.md](examples.md) for SVG shape (field shape, not facts).
+| Type | Use for | Form |
+|---|---|---|
+| `map` | Layers and modules | Lanes + boxes |
+| `flow` | Request, job, CI, runbook | `.stepper` (no SVG) |
+| `sequence` | One call chain, ≤ 6 participants | Lifelines left → right, messages top → bottom |
+| `dataflow` | Pipelines, lineage | Left → right |
+| `lifecycle` | State machine, retries | States as boxes, terminal states `.box-ext` |
 
-## Step 2 — Layout then author the SVG
+## 3 — Page
 
-Write a working file (e.g. `/tmp/sistina-arch.svg`) containing **one** `<svg>...</svg>`. Facts come only from Steps 0–0b.
+| Section | Content |
+|---|---|
+| hero | Eyebrow: stack. `h1`: project. Lede: what it is, two sentences. Board: `.tz` = `EVIDENCE · graph` or `workspace-scan`; `.time` = `{{files}} files`; `dl`: `{{dirs}}` directories, modules, relations, entry points, `{{orphan}}`, `{{dead}}`, `{{edge-case}}` |
+| `#map` (required) | One `map` of the whole system in a `.split` with its pane. `.rules` (depends on / must not depend on) only when the harness or the graph states them |
+| `#flows` | 1–3 real flows, each a stepper of ≤ 9 steps; each step cites `path:symbol`. More than 3 candidates → one AskQuestion: which to tell |
+| `#modules` (required) | Per map node, a `.frame.panel`: `h3 > code` path, one-sentence role, `ul.col-list` of ≤ 8 key files → role. A module that is a story of its own (pipeline, state machine, ≥ 6 related files) also gets a zoom diagram |
+| `#hotspots` | Table: symbol · file · why it is complex · fan-in / fan-out |
+| `#anomalies` (required) | `.sec-head` + the line `<!-- sistina:anomalies -->` |
+| `#census` (required) | `.sec-head` + the line `<!-- sistina:census -->` |
+| footer | Sources and evidence mode |
 
-Invariants:
+`{{…}}` and the two marker lines are filled by the build from `census.txt` and `status.tsv`; never type file lists or counts by hand. Drop an optional section only when the project has no evidence for it. A request for more depth adds zooms and pane facts; caps never rise.
 
-- No low node cap. Grow the canvas: viewBox minimum `0 0 1000 680`; increase width/height with the grid.
-- One node per real artefact. Directories are `c-region` / `c-lane` boundaries, not nodes.
-- Default map draws **files + complex excerpts visible** (no `data-detail` on them). Place excerpts beside/below the parent; `data-parent-id` = parent `data-node-id`.
-- Optional extra-depth symbols: `data-detail="fine"` + `data-parent-id`.
-- Edges on the SVG are the source of truth. Cards cite paths, evidence mode, and census counts — they do not replace nodes or edges.
-- Relationship labels are semantic. Move/reroute/shorten before deleting. Delete only when both endpoints fully imply the relation and it has no protocol/action/direction. Do not drop edges to “clean up” the drawing.
-- Anomalies stay on the canvas: a `c-region` island (“unreferenced / dead”) plus `data-node-status="orphan|dead|edge-case"`. Kind stays semantic (`backend`, …).
-- Node pattern: mask rect `.c-mask` + typed rect `.c-<kind>` + title 11px `.t-primary` + sublabel 9px `.t-muted`. File nodes typical `110×44`; excerpts `90×32`. Gap between neighbors ≥ 16px.
-- Never inline `fill`/`stroke` colors. CSS classes only (theme toggle depends on it).
-- Omit `data-preset` on `<html>` injection (inject default `classic`). Set `signal-flow` / `blueprint` / `editorial` only if the user asks.
-- Boundaries: dashed rects; label headroom ~30px above inner node (`boundary.y = inner.y - 30`, `h = inner.h + 50`).
-- Orthogonal routes; no edge through an unrelated opaque node.
-- Language of labels matches the user's request. Keep product names, paths, and identifiers exact.
-
-Viewer contract (required for interactivity):
+### Diagram contract
 
 ```svg
-<svg viewBox="0 0 1000 680" role="img" aria-label="…" data-animation="trace" data-preset="classic">
-  <g id="node-api" data-node-id="api" data-node-kind="backend"
-     data-node-label="API" data-node-sublabel="app.py"
-     tabindex="0" role="button" aria-pressed="false">
-    <rect x="510" y="280" width="110" height="44" rx="6" class="c-mask"/>
-    <rect x="510" y="280" width="110" height="44" rx="6" class="c-backend"
-          data-animate="node" style="--step: 2" stroke-width="1.5"/>
-    <text x="565" y="297" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">app.py</text>
-    <text x="565" y="313" class="t-muted" font-size="9" text-anchor="middle">src/api</text>
+<svg viewBox="0 0 760 360" width="100%" style="min-width:620px" role="img" aria-label="System map" data-detail="map-detail" data-start="api">
+  <defs><marker id="map-aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead-accent"/></marker></defs>
+  <rect class="band" x="8" y="14" width="744" height="64" rx="4"/>
+  <text x="20" y="50" class="t-mono t-muted" font-size="11">ENTRY</text>
+  <path class="wire-accent" data-from="api" data-to="orders" d="M420 72 V102" marker-end="url(#map-aha)"/>
+  <g class="node" data-k="api" tabindex="0" role="button" aria-label="API">
+    <rect class="box" x="300" y="22" width="240" height="50" rx="5"/>
+    <text x="420" y="43" text-anchor="middle" class="t-title" font-size="13">API</text>
+    <text x="420" y="61" text-anchor="middle" class="t-mono t-muted" font-size="10.5">src/api/</text>
   </g>
-  <g id="node-create-order" data-node-id="create-order" data-node-kind="backend"
-     data-node-label="create_order" data-node-sublabel="handler"
-     data-parent-id="api"
-     tabindex="0" role="button" aria-pressed="false">
-    <rect x="510" y="340" width="110" height="32" rx="6" class="c-mask"/>
-    <rect x="510" y="340" width="110" height="32" rx="6" class="c-backend" stroke-width="1.5"/>
-    <text x="565" y="360" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">create_order</text>
-  </g>
-  <path data-edge-from="web" data-edge-to="api" data-edge-label="HTTPS"
-        data-edge-key="0" data-edge-id="web-to-api"
-        data-animate="edge" style="--step: 1"
-        d="M 310 302 L 508 302" class="a-emphasis" stroke-width="1.5"
-        marker-end="url(#arrowhead-emphasis)"/>
 </svg>
+<aside class="frame detail" id="map-detail" aria-live="polite"></aside>
 ```
 
-- Node kinds: `frontend` `backend` `database` `cloud` `security` `messagebus` `external`.
-- Optional `data-node-status`: `live` (omissible) | `orphan` | `dead` | `edge-case`.
-- Optional `data-parent-id`: must equal an existing `data-node-id`.
-- Edges: `data-edge-from` / `data-edge-to` must equal existing `data-node-id`.
-- Trace: `data-animation="trace"` on `<svg>` + `data-animate="edge|node"` + sequential `--step` along the main path. Omit animation attributes if the user wants a static map.
-- Include `<defs>` (arrow markers + grid pattern) as in [examples.md](examples.md).
+- Static SVG in the body, wires before nodes. Every wire carries `data-from` / `data-to` equal to a `data-k` of the same diagram. `data-k` is kebab-case; marker ids are prefixed per diagram.
+- Stepper: `<div class="stepper" data-flow="create-order"><ol class="steps frame"></ol><article class="frame step-card" aria-live="polite"></article></div>`.
+- Write no JavaScript: the viewer is injected and reads one data block at the end of the body. Every node of a diagram with `data-detail` needs an entry in `nodes`.
 
-## Step 3 — Validate
-
-```bash
-sh .claude/skills/sistina-arch/scripts/check.sh /tmp/sistina-arch.svg
+```html
+<script type="application/json" id="sistina-data">
+{"nodes": {"api": {"kind": "module", "title": "API", "tags": ["FastAPI"], "role": "one sentence", "facts": ["up to 5"], "path": "src/api/"}},
+ "flows": {"create-order": [{"t": "Receive the request", "tags": ["route"], "code": "POST /orders", "what": ["what happens"], "watch": ["errors, edge cases"], "path": "src/api/app.py:create_order"}]}}
+</script>
 ```
 
-Fix only the named subject. Four focused repair rounds max; then report remaining diagnostics.
+Page not in English → add `"labels": {"selected", "what", "watch", "prev", "next"}` to translate the viewer text.
 
-## Step 4 — Deliver HTML
-
-Write cards HTML (paths, evidence mode, census counts). For `architecture`, guided views JSON is **required** (ids from authored nodes; at most 16 chapters). Required chapters: (1) path from entry points, (2) orphans & dead, (3) edge cases. Extra chapters per dense directory are allowed.
+## 4 — Build
 
 ```bash
-sh .claude/skills/sistina-arch/scripts/inject.sh \
-  --svg /tmp/sistina-arch.svg \
-  --title "…" \
-  --subtitle "Evidence: graph | workspace-scan" \
-  --cards /tmp/sistina-arch-cards.html \
-  --views /tmp/sistina-arch-views.json \
+sh .claude/skills/sistina-arch/scripts/build.sh --title "<project> architecture" \
+  --body <scratch>/body.html --files <scratch>/census.txt --status <scratch>/status.tsv \
   -o especs/architecture-map.html
 ```
 
-`--preset` defaults to `classic`. `--views` is required for architecture; optional for other types.
+It generates census and anomalies, fills the counts, lints every diagram (caps, wire endpoints, keyboard reach, text ≥ 10px, pane data) and runs the abbelire build with the viewer. Fix only what it names; after four rounds report what remains. Never edit the scripts, the viewer or the stylesheet to pass.
 
-Do **not** open or rewrite `template.html`.
+## 5 — Visual check
 
-## Step 5 — Optional visual check
-
-If Chrome/Chromium exists, screenshot the HTML. Otherwise tell the user the file path to open. Do not claim visual inspection you did not perform.
-
-## Libs
-
-Required: none. The template is plain HTML/CSS/SVG/JS; the scripts run on POSIX `sh` + `awk` (present on any Linux/macOS/WSL/BusyBox — no Python or Node needed).
-Optional: Chrome/Chromium for screenshots.
+With Chrome/Chromium, screenshot the page and look: no overlapping labels, no wire through a box, each story readable without the pane. Otherwise give the path to open. Never claim a visual inspection that did not happen. The abbelire audit also applies.
 
 ## Output contract
 
-Return: HTML path, diagram type, evidence mode (`graph` | `workspace-scan`), depth (`default` | `more`), node/edge counts, census counts (live/orphan/dead/edge-case), check.sh summary. List file paths cited. Do not claim success if check.sh failed.
+Return: HTML path, evidence mode, diagrams (count and type), flows told, census counts (files, orphan, dead, edge-case), build result, open `TBD`s. Do not claim success if the build failed.

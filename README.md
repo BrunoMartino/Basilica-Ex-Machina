@@ -74,7 +74,8 @@ Instruções especializadas que o agente pode invocar em tarefas concretas:
 | `coupling-analizer` | Análise de acoplamento entre módulos (força, distância, volatilidade) |
 | `babylon-gardens` | Toolchain de análise estática na máquina (PATH, nunca dependência do projeto) + Lefthook para Go, Python, TS/JS e PHP; Quality Run check-only (`check.sh`) com relatório só de falhas em `.quality/report.json`. Usada pelo `ingegnere` |
 | `legacy-explainer` | Graphify: explica codebase legado E regenera/actualiza o grafo (`graphify-out/`); preenche os docs harness |
-| `sistina-arch` | Companion do Graphify: HTML interactivo ao nível de ficheiro com trechos complexos visíveis; AskQuestion para mais profundidade; órfãos e dead code no canvas |
+| `sistina-arch` | Companion do Graphify: página de arquitetura legível — mapa do sistema em camadas, fluxos reais passo a passo, zooms por módulo, hotspots, anomalias e censo de ficheiros gerado; diagramas pequenos (≤ 12 nós) com painel de detalhe; estilo e build via `abbelire` |
+| `abbelire` | Estilo da casa para artifacts de report e documentação sobre a `amaterasu-paint`: tokens, tipografia, esqueleto e entrega fixos, widgets variam com o conteúdo; o script de build injeta o stylesheet e rejeita estilos fora do sistema |
 | `get-that-task` | Consulta Jira: issues abertas do utilizador e não atribuídas |
 | `get-my-tools` | Inventaria e instala skills, rules e docs deste toolkit no projeto actual (útil em dev containers) |
 | `wordpress-developer` | Scan e mitigação das vulnerabilidades comuns de WordPress via tema local (xmlrpc, feeds, comentários, CORS, …) |

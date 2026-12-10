@@ -74,7 +74,8 @@ Specialized instructions the agent can invoke for concrete tasks:
 | `coupling-analizer` | Module coupling analysis (strength, distance, volatility) |
 | `babylon-gardens` | Machine-level static-analysis toolchain (PATH, never a project dependency) + Lefthook for Go, Python, TS/JS and PHP; check-only Quality Run (`check.sh`) with a failures-only `.quality/report.json`. Used by `ingegnere` |
 | `legacy-explainer` | Graphify: explains a legacy codebase AND regenerates/updates the graph (`graphify-out/`); fills harness docs |
-| `sistina-arch` | Graphify companion: interactive HTML at file level with visible complex excerpts; AskQuestion for extra depth; orphans and dead code on the canvas |
+| `sistina-arch` | Graphify companion: readable architecture page — layered system map, real flows step by step, module zooms, hotspots, anomalies and a generated file census; small diagrams (≤ 12 nodes) with a detail pane; styled and built through `abbelire` |
+| `abbelire` | House style for report and documentation artifacts on top of `amaterasu-paint`: fixed tokens, type, skeleton and delivery, widgets vary with the content; build script injects the stylesheet and rejects off-system styling |
 | `get-that-task` | Jira lookup: open issues assigned to the user and unassigned |
 | `get-my-tools` | Inventories and installs skills, rules, and docs from this toolkit into the current project (useful in dev containers) |
 | `wordpress-developer` | Scan and mitigate common WordPress vulnerabilities via the local theme (xmlrpc, feeds, comments, CORS, …) |

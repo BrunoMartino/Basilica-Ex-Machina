@@ -93,8 +93,10 @@ No widget fits: build it on `.frame` in one `<style>` at the top of the body, wi
 2. Build:
 
 ```bash
-sh .opencode/skills/abbelire/scripts/build.sh --title "<h1 text>" --body <scratch>/body.html -o especs/abbelire/<kebab-subject>.html
+sh .opencode/skills/abbelire/scripts/build.sh --title "<h1 text>" --body <scratch>/body.html -o especs/asBuilt/<kebab-subject>.html
 ```
+
+   The output folder is always `especs/asBuilt/`, spelled in the folder-naming case of `docs/harness/code_conventions.md` (`as_built` under snake_case, `asBuilt` under camelCase); no convention documented → `asBuilt`. Never a folder named after the skill.
 
    `--js <file>` inlines a script file after the body (for skills that ship a viewer). The script injects head, fonts and stylesheet, and fails on raw colours, foreign fonts, shadows, gradients, external assets or a broken skeleton. Fix the body; never edit the script or stylesheet to pass.
 3. Publish the built file as an artifact when the host offers an artifact tool (its page rules win on mechanics); otherwise the file is the delivery.

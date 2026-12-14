@@ -1,11 +1,11 @@
 ---
 name: get-my-tools
 description: >-
-  Inventories BrunoMartino/Michelangelo-Dev-Toolkit on GitHub and installs selected
+  Inventories BrunoMartino/Basilica-Ex-Machina on GitHub and installs selected
   skills, rules, and harness docs into the current project for the agent that
   invoked the skill (OpenCode, Claude Code, or Cursor). Use when the user
   asks to bring/install harness tools, bootstrap that agent's config in a dev
-  container, or names specific skills/rules/docs to copy from Michelangelo-Dev-Toolkit.
+  container, or names specific skills/rules/docs to copy from Basilica-Ex-Machina.
 disable-model-invocation: true
 ---
 
@@ -14,7 +14,7 @@ disable-model-invocation: true
 ## When to use
 
 - Apply **only when the user explicitly invokes this skill**, unless the same message says otherwise.
-- Use when the user wants to **install or bring** skills, rules, or docs from [Michelangelo-Dev-Toolkit](https://github.com/BrunoMartino/Michelangelo-Dev-Toolkit) into the **current project**.
+- Use when the user wants to **install or bring** skills, rules, or docs from [Basilica-Ex-Machina](https://github.com/BrunoMartino/Basilica-Ex-Machina) into the **current project**.
 - Use in **dev containers** or environments without access to a local clone or WSL terminal.
 - Use when the user names specific items to install (e.g. `tester`, `all-for-harness`, `all rules`) — in that case **skip listing** and install directly.
 
@@ -80,7 +80,7 @@ Determine whether the user already named what to install.
 - Rule stems: `all-for-harness`, `less-talk`, `dont-write-env`
 - Doc paths or bundles: `harness templates`, `all rules`, `especs/testsReadme.md`
 
-**Show catalog first** when the user invokes the skill without naming items (e.g. "get my tools", "what can I install from Michelangelo-Dev-Toolkit?").
+**Show catalog first** when the user invokes the skill without naming items (e.g. "get my tools", "what can I install from Basilica-Ex-Machina?").
 
 Accept aliases: folder names, rule filenames without extension, and bundle keywords (`all skills`, `all rules`, `harness templates`, `full kit`).
 
@@ -88,7 +88,7 @@ Accept aliases: folder names, rule filenames without extension, and bundle keywo
 
 Source repository:
 
-- **GitHub**: `https://github.com/BrunoMartino/Michelangelo-Dev-Toolkit`
+- **GitHub**: `https://github.com/BrunoMartino/Basilica-Ex-Machina`
 - **Branch**: `main`
 
 Inventory **only the resolved host's** skill and rule trees, plus the shared paths above.
@@ -96,7 +96,7 @@ Inventory **only the resolved host's** skill and rule trees, plus the shared pat
 Try these methods **in order** (stop at first that works):
 
 1. **`gh api`** — list contents under each catalog path for that host.
-2. **Raw GitHub** — `https://raw.githubusercontent.com/BrunoMartino/Michelangelo-Dev-Toolkit/main/<path>`
+2. **Raw GitHub** — `https://raw.githubusercontent.com/BrunoMartino/Basilica-Ex-Machina/main/<path>`
 3. **Sparse clone to `/tmp`** — only if API/raw fail **and** the user approves network + git.
 
 Do **not** write files during inventory.
@@ -155,7 +155,7 @@ Replace `<root>` with `.opencode`, `.claude`, or `.cursor`, and the rule filenam
 **Single file (raw):**
 
 ```bash
-curl -fsSL "https://raw.githubusercontent.com/BrunoMartino/Michelangelo-Dev-Toolkit/main/<root>/rules/all-for-harness.md" \
+curl -fsSL "https://raw.githubusercontent.com/BrunoMartino/Basilica-Ex-Machina/main/<root>/rules/all-for-harness.md" \
   -o "<root>/rules/all-for-harness.md"
 ```
 
@@ -163,12 +163,12 @@ curl -fsSL "https://raw.githubusercontent.com/BrunoMartino/Michelangelo-Dev-Tool
 
 ```bash
 mkdir -p "<root>/skills/tester"
-curl -fsSL "https://raw.githubusercontent.com/BrunoMartino/Michelangelo-Dev-Toolkit/main/<root>/skills/tester/SKILL.md" \
+curl -fsSL "https://raw.githubusercontent.com/BrunoMartino/Basilica-Ex-Machina/main/<root>/skills/tester/SKILL.md" \
   -o "<root>/skills/tester/SKILL.md"
 # repeat for examples.md and other files in the folder
 ```
 
-Prefer `gh api repos/BrunoMartino/Michelangelo-Dev-Toolkit/contents/<root>/skills` to discover skill folder contents before fetching each file.
+Prefer `gh api repos/BrunoMartino/Basilica-Ex-Machina/contents/<root>/skills` to discover skill folder contents before fetching each file.
 
 ## Step 7 — Output contract
 

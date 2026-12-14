@@ -4,7 +4,7 @@ description: >-
   Interactively creates the project harness docs (architecture rules, coding
   conventions, forbidden patterns, testing expectations, deployment rules,
   domain invariants, operational constraints, per-feature feature-{name}.md
-  files) from the Michelangelo-Dev-Toolkit
+  files) from the Basilica-Ex-Machina
   templates, asking the user only for what the prompt context does not
   provide, and installs the all-for-harness rule alongside them (and
   nest-conventions when the target is NestJS). Use when starting a new
@@ -36,7 +36,7 @@ All text and documents this skill creates must be written in **English**, even w
 | `docs/harness/operational_constraints_template.md` | `docs/harness/operational_constraints.md` |
 | `docs/harness/features_template.md` | `docs/harness/features/feature-{name}.md` (one file per feature, never monolithic) |
 
-If the templates are not in the current repo, fetch them from `Michelangelo-Dev-Toolkit` (see `get-my-tools`) or ask the user where they live.
+If the templates are not in the current repo, fetch them from `Basilica-Ex-Machina` (see `get-my-tools`) or ask the user where they live.
 
 ## Workflow
 

@@ -1,6 +1,6 @@
 # Examples for get-my-tools
 
-Invocation patterns, permission prompts, and sample output. Source repo: [BrunoMartino/Michelangelo-Dev-Toolkit](https://github.com/BrunoMartino/Michelangelo-Dev-Toolkit) (`main`).
+Invocation patterns, permission prompts, and sample output. Source repo: [BrunoMartino/Basilica-Ex-Machina](https://github.com/BrunoMartino/Basilica-Ex-Machina) (`main`).
 
 Paths follow the **resolved host**. The runtime wins over the folder this skill was read from.
 
@@ -26,9 +26,9 @@ One line before inventory: `Host: OpenCode → .opencode/skills/ and .opencode/r
 ## User messages that trigger this skill
 
 - "Get my tools"
-- "Install harness skills from Michelangelo-Dev-Toolkit"
+- "Install harness skills from Basilica-Ex-Machina"
 - "Bring tester and code-commenter into this project"
-- "Install all rules from Michelangelo-Dev-Toolkit"
+- "Install all rules from Basilica-Ex-Machina"
 - "Bootstrap OpenCode config in this dev container"
 - "Bootstrap Claude Code config in this dev container"
 - "Bootstrap Cursor config in this dev container"
@@ -98,7 +98,7 @@ Cursor uses `.cursor/skills/` and `.mdc`. Claude Code uses `.claude/skills/` and
 If the user declines, stop and offer manual raw URLs or:
 
 ```bash
-gh api repos/BrunoMartino/Michelangelo-Dev-Toolkit/contents/.opencode/skills/tester \
+gh api repos/BrunoMartino/Basilica-Ex-Machina/contents/.opencode/skills/tester \
   --jq '.[].name'
 ```
 

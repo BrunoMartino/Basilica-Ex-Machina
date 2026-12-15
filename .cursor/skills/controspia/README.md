@@ -28,21 +28,21 @@ controspia/
 
 Cada skill vive numa pasta com o seu `SKILL.md`, no formato normal do harness. As subpastas `offensive/` e `report/` são organizacionais: separam o que exige autorização formal e o que é entregável de comunicação.
 
-> Se o agente não descobrir skills em subpastas na sua versão, copie a pasta-folha (ex.: `offensive/web-pentest/`) directamente para `.claude/skills/` — o conteúdo do `SKILL.md` não muda.
+> Se o agente não descobrir skills em subpastas na sua versão, copie a pasta-folha (ex.: `offensive/web-pentest/`) directamente para a pasta de skills do seu host (`.claude/skills/`, `.cursor/skills/` ou `.opencode/skills/`) — o conteúdo do `SKILL.md` não muda.
 
 ## Como usar
 
-1. Copie `controspia/` para `.claude/skills/` (Claude Code) ou `.cursor/skills/` (Cursor) do projecto de destino. As duas cópias deste repositório são idênticas.
+1. Copie `controspia/` para `.claude/skills/` (Claude Code), `.cursor/skills/` (Cursor) ou `.opencode/skills/` (OpenCode) do projecto de destino. As três cópias deste repositório são idênticas.
 2. Invoque pelo nome (`/owasp-audit`, `/finding-triage`, …) ou descreva a tarefa — cada `SKILL.md` traz na `description` os gatilhos que a activam ("OWASP", "BOLA", "incident response", "triage this finding", …).
 3. Dê contexto de stack e prioridades. As skills trazem a metodologia e o formato de relatório; o que é crítico no seu domínio vem de você e de `docs/harness/`.
-4. As skills ofensivas param e pedem prova de autorização antes de qualquer passo activo. Isso é intencional — não contorne.
+4. As skills ofensivas param e pedem prova de autorização antes de qualquer passo activo (a `osint-recon` pede antes um propósito legítimo — uma verificação de ética). Isso é intencional — não contorne.
 
 ### Relação com o resto do harness
 
 - `docs/harness/` continua vinculante (rule `all-for-harness`): severidade e prioridade de findings devem ser lidas contra `domain_invariantes.md`, `operational_constraints.md` e `forbidden_patterns.md`.
 - Antes de inferir arquitectura ou fluxos durante uma auditoria, vale a rule `graphify-first` — consulte o grafo, depois abra os ficheiros que ele indicou.
 - Correcções de produção que precisem de cobertura seguem `persisted-tester`: testes novos, os antigos ficam intactos.
-- Complementos já existentes no toolkit: agente `security-auditor` (vulnerabilidades exploráveis em backend), `dependency-guardsman` (CVEs e supply-chain npm), `data-guardsman` (cripto, segredos, acesso a dados), `audit-guardsman` (logs de auditoria), `wordpress-developer` (superfície WordPress).
+- Complementos já existentes no toolkit: agente `ingegnere` (corre estas auditorias em paralelo e corrige o que encontram), o quality gate `babylon-gardens` (scanners de segredos e de segurança — Gitleaks, Semgrep, gosec, Bandit), `wordpress-developer` (superfície WordPress).
 
 ## Skills de auditoria e resposta
 
@@ -68,7 +68,7 @@ Cada skill vive numa pasta com o seu `SKILL.md`, no formato normal do harness. A
 
 **Quando usar.** Há Docker, Helm, Kustomize ou Kubernetes no caminho de deploy; hardening de imagem, rootless, distroless.
 
-**Quando não usar.** IAM e serviços gerenciados de cloud, e CVEs de pacotes da aplicação, estão fora — o primeiro não está neste bloco, o segundo é do `dependency-guardsman`.
+**Quando não usar.** IAM e serviços gerenciados de cloud, e CVEs de pacotes da aplicação, estão fora — o primeiro não está neste bloco, o segundo só tem a verificação rápida A06 da `owasp-audit`.
 
 ### `incident-triage` — resposta a incidentes (NIST SP 800-61)
 
@@ -80,7 +80,7 @@ Cada skill vive numa pasta com o seu `SKILL.md`, no formato normal do harness. A
 
 ### `finding-triage` — um finding, uma disposição
 
-**O que faz.** Cinco passos: reescrever o finding em linguagem própria, verificar se é verdadeiro (falso positivo, alcançabilidade), severidade contextual em vez de nota de scanner, escolher a disposição e escrever o texto que a sustenta — com campos de ticket, dono e prazo.
+**O que faz.** Seis passos: reescrever o finding em linguagem própria, verificar se é verdadeiro (falso positivo, alcançabilidade), severidade contextual em vez de nota de scanner, escolher a disposição, escrever o texto que a sustenta — com campos de ticket, dono e prazo — e validar esse texto.
 
 **Quando usar.** "Isto é real?", "vale corrigir?", plano de mitigação, justificação de risco aceite, controlos compensatórios, CVSS contextualizado.
 
@@ -88,7 +88,7 @@ Cada skill vive numa pasta com o seu `SKILL.md`, no formato normal do harness. A
 
 ## `offensive/` — só com autorização explícita
 
-Estas quatro skills abrem com uma verificação de autorização e recusam alvos ambíguos. Use-as em pentests contratados, programas de bug bounty com escopo publicado, CTFs e laboratórios próprios. Guarde o escopo, a janela e a autorização por escrito antes de começar.
+Três destas skills (`recon`, `web-pentest`, `red-legio`) abrem com uma verificação de autorização e recusam alvos ambíguos; a `osint-recon` abre com uma verificação de ética (propósito legítimo, só informação pública, sem assédio nem doxing). Use-as em pentests contratados, programas de bug bounty com escopo publicado, CTFs e laboratórios próprios. Guarde o escopo, a janela e a autorização por escrito antes de começar.
 
 ### `offensive/recon` — enumeração de superfície
 
@@ -128,7 +128,7 @@ Estas quatro skills abrem com uma verificação de autorização e recusam alvos
 
 ### `report/security-comms` — traduzir segurança para quem decide
 
-**O que faz.** Escreve (ou revê) entregáveis para sete audiências — board, liderança executiva, liderança de engenharia, engenheiro individual, customer success / sales engineering, clientes sob divulgação pública, e procurement / legal / compliance — com o que cada uma precisa e o que a faz ignorar o texto. Dois modos: redigir a partir de input técnico ou revisar um rascunho. Traz templates (update de incidente ao board, sumário executivo, divulgação a cliente, justificação de risco e de investimento).
+**O que faz.** Escreve (ou revê) entregáveis para sete audiências — board, liderança executiva, liderança de engenharia, engenheiro individual, customer success / sales engineering, clientes sob divulgação pública, e procurement / legal / compliance — com o que cada uma precisa e o que a faz ignorar o texto. Dois modos: redigir a partir de input técnico ou revisar um rascunho. Traz seis templates: update de incidente de segurança ao board, memorando executivo a pedir uma decisão, divulgação de incidente a clientes (rascunho, exige revisão jurídica), narrativa interna de post-mortem, tradução de findings de auditoria para a engenharia e FAQ para sales engineering.
 
 **Quando usar.** O trabalho técnico está feito e precisa de aterrar fora da segurança: comunicação de incidente, narrativa de post-mortem, findings de auditoria para stakeholders, justificação de gasto.
 
@@ -138,7 +138,7 @@ Estas quatro skills abrem com uma verificação de autorização e recusam alvos
 
 Os `SKILL.md` mantêm o texto original e citam skills do catálogo de origem que **não** foram trazidas — entre outras: `dependency-audit`, `cloud-audit`, `iam-audit`, `siem-detection`, `disk-forensics`, `breach-patterns`, `soc-operations`, `threat-hunting`, `vuln-research`, `threat-modeling`, `secrets-audit`, `prompt-injection`, `privacy-engineering`, `pci-audit`, `hipaa-audit`, `ai-risk-management`, `csf-mapping`.
 
-Quando uma dessas aparecer, trate-a como sugestão de leitura e não como skill invocável. Alguns cruzamentos têm equivalente local: `dependency-audit` → `dependency-guardsman`; `secrets-audit` / cripto → `data-guardsman`; A09 (logging) → `audit-guardsman`.
+Quando uma dessas aparecer, trate-a como sugestão de leitura e não como skill invocável. Dois têm equivalente local parcial: `dependency-audit` → a verificação rápida A06 da `owasp-audit`; `secrets-audit` → o stage Gitleaks do quality gate `babylon-gardens`. As restantes não têm equivalente neste kit.
 
 ## Origem e licença
 

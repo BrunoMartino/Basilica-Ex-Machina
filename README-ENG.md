@@ -8,7 +8,7 @@
 > *“Code is the residual product of the theory of the project’s construction.”*  
 > — adapted from Peter Naur
 
-A collection of **skills**, **rules**, **agents**, and **boilerplates** to start a project with **Claude Code** or **Cursor** already guided by conventions, guardrails, and repeatable workflows.
+A collection of **skills**, **rules**, **agents**, and **boilerplates** to start a project with **Claude Code**, **Cursor** or **OpenCode** already guided by conventions, guardrails, and repeatable workflows.
 
 This is not a runnable application: it is the core of a build driven by the project itself — human-written docs, AI-derived especs, and code derived from both.
 
@@ -16,8 +16,9 @@ This is not a runnable application: it is the core of a build driven by the proj
 |-----------|------------|----------------|
 | **Claude Code** | `.claude/` | `.md` |
 | **Cursor** | `.cursor/` | `.mdc` |
+| **OpenCode** | `.opencode/` + root `AGENTS.md` | `.md` |
 
-Skills, agents, and rules are the same on both sides; only the path and rule file extension differ.
+Skills, agents, and rules are the same on the three hosts; what differs is the path, the rule file extension and how each host loads them. OpenCode reads the root `AGENTS.md` as its entry point, registers the always-on rules in `.opencode/opencode.jsonc` (`instructions`) and keeps each sub-agent in its own file under `.opencode/agents/`.
 
 **Repository:** [BrunoMartino/Basilica-Ex-Machina](https://github.com/BrunoMartino/Basilica-Ex-Machina)
 
@@ -27,9 +28,9 @@ Skills, agents, and rules are the same on both sides; only the path and rule fil
 
 The toolkit organizes the build **around the project as its core**: humans write the project's theory in `docs/` (with the harness in `docs/harness/`), Graphify keeps the code graph in `graphify-out/`, the AI derives the specifications in `especs/` (design docs, waves, Red/Green phases, handoffs, reports) from that theory, and only then generates code, DB, APIs and tests from `docs/harness/` + `especs/`. Skills, rules and agents are the tools; the core is always the project.
 
-### Agents (`.claude/agents/` or `.cursor/agents/`)
+### Agents (`.claude/agents/`, `.cursor/agents/` or `.opencode/agents/`)
 
-`inventore` (ideation) and the build triad — invoked **only by the user**, as the main thread (`claude --agent <name>`), so each can spawn parallel sub-agents:
+`inventore` (ideation) and the build triad — invoked **only by the user**, as the main thread (Claude Code: `claude --agent <name>`; Cursor: as the main agent; OpenCode: the agent switcher or `opencode run --agent <name>`), so each can spawn parallel sub-agents:
 
 | Agent | Role |
 |-------|------|
@@ -37,6 +38,18 @@ The toolkit organizes the build **around the project as its core**: humans write
 | `scultore` | Wave orchestrator: reads `especs/design-docs/implementation.md` and runs each wave — Red with `tester`, Green with `design-patterns-coder` — for the **DB and Backend** layers, with parallel "cinzel" sub-agents per lane. Never writes frontend: hands that layer to Pittore through a manual handoff (`especs/tdd/wave{N}/`) |
 | `pittore` | Frontend and finishing: `/cast` (existing design system) or `/paint` (new design system) with "brush" sub-agents built on the `amaterasu` skill; keeps Graphify up to date, draws the flowchart with `sistina-arch`, checks performance and browser compatibility (Chrome/Safari/Firefox) and audits the code against the harness, flagging backend fixes to Scultore |
 | `ingegnere` | Quality and security: detects the stack, installs the static-analysis toolchain (format, static, dead code, cyclomatic/cognitive complexity, security, duplication) with Lefthook running the same Quality Run, reads only the failures from the SARIF/JSON report and fixes in a loop until the gate passes — without breaking the architecture or the design patterns. Spawns "squadra" sub-agents for the `controspia` audits and `coupling-analizer` |
+
+Sub-agents are spawned only by their parent agent, never by the user. In Claude Code and Cursor the parent spawns them as general-purpose sub-agents from its own instructions; in OpenCode each one is a file in `.opencode/agents/`:
+
+| Sub-agent | Parent | Job |
+|-----------|--------|-----|
+| `astrolabio` | `inventore` | Web research on one angle of the Schizzo |
+| `avversario` | `inventore` | Adversarial review of the Schizzo through one lens, in a fresh context |
+| `cinzel` | `scultore` | One lane of one wave in one phase (Red or Green), DB/Backend only |
+| `brush` | `pittore` | One independent frontend area, in `/cast` or `/paint` mode |
+| `canva` | `pittore` | Runtime performance and Chrome/Safari/Firefox compatibility of the changed frontend |
+| `scribe` | `pittore` | Runs `legacy-explainer` in update mode so `graphify-out/` matches the code after a frontend pass |
+| `squadra` | `ingegnere` | One audit (`controspia` or `coupling-analizer`) over a scope, findings only |
 
 ### Using the triad on long projects
 
@@ -59,7 +72,7 @@ The toolkit organizes the build **around the project as its core**: humans write
 **Standalone tasks:** each agent can also be called on its own, outside `implementation.md` — Pittore for a redesign (`/cast`, `/paint`), a flowchart or an audit; Ingegnere for a set of paths or the whole repository; Scultore for a specific wave the user names.
 
 
-### Skills (`.claude/skills/` or `.cursor/skills/`)
+### Skills (`.claude/skills/`, `.cursor/skills/` or `.opencode/skills/`)
 
 Specialized instructions the agent can invoke for concrete tasks:
 
@@ -72,7 +85,7 @@ Specialized instructions the agent can invoke for concrete tasks:
 | `code-commenter` | Block comments and documentation for non-trivial logic |
 | `design-docs-creator` | Technical design docs: specs, RFCs, and architecture proposals via interactive discovery; Red/Green implementation phases |
 | `coupling-analizer` | Module coupling analysis (strength, distance, volatility) |
-| `babylon-gardens` | Machine-level static-analysis toolchain (PATH, never a project dependency) + Lefthook for Go, Python, TS/JS and PHP; check-only Quality Run (`check.sh`) with a failures-only `.quality/report.json`. Used by `ingegnere` |
+| `babylon-gardens` | Machine-level static-analysis toolchain (PATH, never a project dependency) + Lefthook for Go, Python, TypeScript/JavaScript, PHP and C#; check-only Quality Run (`check.sh`) with a failures-only `.quality/report.json`. Used by `ingegnere` |
 | `legacy-explainer` | Graphify: explains a legacy codebase AND regenerates/updates the graph (`graphify-out/`); fills harness docs |
 | `sistina-arch` | Graphify companion: readable architecture page — layered system map, real flows step by step, module zooms, hotspots, anomalies and a generated file census; small diagrams (≤ 12 nodes) with a detail pane; styled and built through `abbelire` |
 | `abbelire` | House style for report and documentation artifacts on top of `amaterasu-paint`: fixed tokens, type, skeleton and delivery, widgets vary with the content; build script injects the stylesheet and rejects off-system styling |
@@ -81,8 +94,8 @@ Specialized instructions the agent can invoke for concrete tasks:
 | `wordpress-developer` | Scan and mitigate common WordPress vulnerabilities via the local theme (xmlrpc, feeds, comments, CORS, …) |
 | `shopify-developer` | Full Shopify development reference (Liquid, OS 2.0 themes, GraphQL, Hydrogen, Functions) |
 | `learn-live-canvas` | LiveCanvas + Picostrap 5 docs and hooks from a synced local cache |
-| `node-express-project` | Node+Express+TS scaffold (npm/bun, Zod, Prisma/Drizzle, parallelism, Jest) |
-| `node-fastify-project` | Node+Fastify+TS scaffold (npm/bun, Zod, Prisma/Drizzle, parallelism, Jest) |
+| `node-express-project` | Node+Express+TS scaffold (npm/bun, Zod, Prisma/Drizzle, parallelism, ESM, Vitest) |
+| `node-fastify-project` | Node+Fastify+TS scaffold (npm/bun, Zod, Prisma/Drizzle, parallelism, ESM, Vitest) |
 | `nest-project` | Optimized NestJS scaffold (SWC/Vite, validators, Prisma/Drizzle, security, Jest) |
 | `laravel-project` | Optimized Laravel install with API (Sanctum), Eloquent, FormRequests, PHPUnit, and strict types (Larastan) |
 | `django-project` | Django API (DRF) or Vue monolith; pytest, Pydantic, SQLAlchemy, optional pandas/numpy |
@@ -93,23 +106,26 @@ Specialized instructions the agent can invoke for concrete tasks:
 | `build-a-castle` | Installs the Coolify MCP [Ingeniarius-Castellorum](https://github.com/BrunoMartino/Ingeniarius-Castellorum) locally; ends by listing the `.env` vars to fill |
 | `build-a-library` | Installs the [Michelangelo-Dev-Inks](https://github.com/BrunoMartino/Michelangelo-Dev-Inks) MCP locally (docs RAG on SQLite/FTS5) and registers it as `docs-mcp` for the models |
 | `statera-quaderno` | Installs the [Statera-Quaderno-MCP](https://github.com/BrunoMartino/Statera-Quaderno-MCP) locally (WordPress + WooCommerce content and coupons), one server per store; ends by listing the `.env` vars to fill |
+| `build-a-chapel` | Switches the project from this generalist kit to a chapel's kit (registry of chapels; Caporalli-Chapel is the only entry today): copies the chapel's `.claude/`, `.cursor/` and `.opencode/` trees and retires the generalist rules and skills it replaces; retiring the quality gate needs the user's explicit confirmation |
+| `build-a-workshop` | Installs a workshop — a Herdr desktop app layout with its mod and theme (L'Officina / `officina-mod` is the only entry today) — on the machine, or updates it in place; nothing is written to the project |
 
 Each skill lives in a folder with `SKILL.md` (and `examples.md` when applicable).
 
-### Amaterasu — creative UI (Cursor: `.cursor/skills/amaterasu/`)
+### Amaterasu — creative UI (`.claude/skills/amaterasu/`, `.cursor/skills/amaterasu/` or `.opencode/skills/amaterasu/`)
 
-Caveman (minimal-token) Cursor port of the genjutsu plugin. Explicit invocation; internal modules under `_jutsu/` (not slash skills).
+Caveman (minimal-token) port of the genjutsu plugin, present in the three kits. Explicit invocation; internal modules under `_jutsu/` (not slash skills).
 
 | Skill | Role |
 |-------|------|
 | `amaterasu-cast` | Motion / micro-interactions: stack scan, design brief (colors/fonts), interaction thesis, implement, quick audit |
 | `amaterasu-paint` | Full visual universe: brainstorm, theses, `MASTER.md`, page-by-page implement, full audit |
+| `amaterasu-sugoi` | Cinematic websites: scroll-driven video hero (canvas image sequence on GSAP ScrollTrigger), sections with images fused into the background, floating WhatsApp, contact form; detects the stack and reuses existing assets, design tokens and form handlers |
 
-Extras vs upstream: Tailwind **and** Bootstrap; brief for primary/secondary/tertiary/success/danger/warning + fonts (self-host woff2 by default, CDN only if asked); framework breakpoints + centered `max-width: 1920px` container; Go CLI under `_jutsu/ui-ux-pro-max/cli` (`search`, `design-system`, `audit`). Cursor kit only for now (no `.claude/skills/` mirror yet).
+Extras vs upstream: Tailwind **and** Bootstrap; brief for primary/secondary/tertiary/success/danger/warning + fonts (self-host woff2 by default, CDN only if asked); framework breakpoints + centered `max-width: 1920px` container; Go CLI under `_jutsu/ui-ux-pro-max/cli` (`search`, `design-system`, `audit`).
 
-### Controspia — security block (`.claude/skills/controspia/` or `.cursor/skills/controspia/`)
+### Controspia — security block (`.claude/skills/controspia/`, `.cursor/skills/controspia/` or `.opencode/skills/controspia/`)
 
-Cybersecurity skills grouped into their own block, with a **dedicated README** ([PT](.claude/skills/controspia/README.md) · [EN](.claude/skills/controspia/README-ENG.md)) covering each skill, when to use it and when not to:
+Cybersecurity skills grouped into their own block, with a **dedicated README** ([PT](.claude/skills/controspia/README.md) · [EN](.claude/skills/controspia/README-ENG.md); the same file in the three kits) covering each skill, when to use it and when not to:
 
 | Skill | Purpose |
 |-------|---------|
@@ -124,15 +140,15 @@ Cybersecurity skills grouped into their own block, with a **dedicated README** (
 | `offensive/red-legio` | Authorized red-team engagement: RoE, assumed breach, ATT&CK emulation, deconfliction, debrief |
 | `report/security-comms` | Translates security work for the board, executives, engineering, customers, legal |
 
-The `offensive/` skills **require explicit authorization for the target** — they open with an authorization check and refuse ambiguous targets. Upstream: [briiirussell/cybersecurity-skills](https://github.com/briiirussell/cybersecurity-skills) (MIT), partially selected, with `red-team-engagement` renamed to `red-legio`.
+The `offensive/` skills **require explicit authorization for the target** — `recon`, `web-pentest` and `red-legio` open with an authorization check and refuse ambiguous targets; `osint-recon` opens with an ethics check. Upstream: [briiirussell/cybersecurity-skills](https://github.com/briiirussell/cybersecurity-skills) (MIT), partially selected, with `red-team-engagement` renamed to `red-legio`.
 
 ### Rules
 
-Always-on rules that steer agent behavior:
+Rules that steer agent behavior — eight always on, and three conditional ones (marked below) that bind only on the matching target:
 
-| Claude Code | Cursor |
-|-------------|--------|
-| `.claude/rules/*.md` | `.cursor/rules/*.mdc` |
+| Claude Code | Cursor | OpenCode |
+|-------------|--------|----------|
+| `.claude/rules/*.md` | `.cursor/rules/*.mdc` | `.opencode/rules/*.md` — the always-on ones registered in `.opencode/opencode.jsonc` (`instructions`), the conditional ones read on demand as `AGENTS.md` prescribes |
 
 - **`all-for-harness`** — docs under `docs/harness/` are binding: the agent reads them before architecture, test, deploy, domain, or feature changes; they win over generic “best practices”; mandatory flow docs → code → graphify. Feature gate: no new feature without `docs/harness/features/feature-{name}.md` with the user’s 4 answers. Installed with the docs by `harness-create`.
 - **`graphify-first`** — before inferring architecture/flows/dependencies, consult Graphify (`graphify-out/`) first; if unavailable, ask the user.
@@ -140,11 +156,11 @@ Always-on rules that steer agent behavior:
 - **`babylon-gate`** — no model, agent or sub-agent has the authority to overwrite, bypass or alter the gate (`babylon-gardens`: `lefthook.yml`, hooks, `scripts/quality/*`, `quality-baseline.json`, tool configs, `--no-verify`, inline suppressions, thresholds). Only the user may, by explicit request; the request is recorded as a violation in `docs/harness/forbidden_patterns.md` (`## Babylon Gate violations`) and committed before it is executed.
 - **`less-talk`** — no unsolicited explanations, scope extras, or token waste in Agent/Ask mode; Plan mode keeps depth.
 - **`dont-write-env`** — never edit `.env`; only `.env.example`.
-- **`python-uv-package-manager`** — in Python projects, always use `uv` (`uv add` / `uv run` / `uv sync`); no pip/poetry/conda.
-- **`api-pydantic-schemas`** — API endpoints use explicit Pydantic request/response schemas; no raw `dict`/`Any`.
+- **`python-uv-package-manager`** *(conditional — Python targets)* — in Python projects, always use `uv` (`uv add` / `uv run` / `uv sync`); no pip/poetry/conda.
+- **`api-pydantic-schemas`** *(conditional — Python targets)* — API endpoints use explicit Pydantic request/response schemas; no raw `dict`/`Any`.
 - **`enforces-english`** — skills, harness docs, docs, agents, design docs, and TDD phases (`especs/tdd/…`) must be written in **English**, even when the prompt is not (except verbatim quotes/identifiers).
-- **`llm-payloads-toon`** — all data passed to LLMs must be TOON; no exceptions. *(Cursor kit today; mirror under `.claude/rules/` if needed for Claude Code)*
-- **`nest-conventions`** — Nest AI-First architecture (explicit DI, feature-first, Import First); binds on Nest targets; wins over generic MVC on Nest. Used by `nest-project` / `harness-create` / `legacy-explainer`.
+- **`llm-payloads-toon`** — all data passed to LLMs must be TOON; no exceptions.
+- **`nest-conventions`** *(conditional — Nest targets)* — Nest AI-First architecture (explicit DI, feature-first, Import First); binds on Nest targets; wins over generic MVC on Nest. Used by `nest-project` / `harness-create` / `legacy-explainer`.
 
 ### Harness docs — boilerplate (`docs/harness/`)
 
@@ -153,7 +169,7 @@ Templates for project rules. Copy each `*_template.md`, drop the `_template` suf
 | Template | Final document | Content |
 |----------|----------------|---------|
 | `architeture_rules_template.md` | `architecture_rules.md` | Architectural style (MVC by default), modules, allowed patterns |
-| `code_conventions/{stack}_template.md` | `code_conventions.md` | A single file for the whole project, picked by the stack detected in the code (greenfield with no code: AskQuestion over the folder's files), always with 7 pillars — Formatting, Naming, Errors, Structure, Interfaces, Tests, Quality and Static Analysis. Opinionated templates: `go_template.md` (Effective Go + Google Style); `generic_template.md` as fallback for stacks without a template (TS, PHP and Python coming) |
+| `code_conventions/{stack}_template.md` | `code_conventions.md` | A single file for the whole project, picked by the stack detected in the code (greenfield with no code: AskQuestion over the folder's files), always with 7 pillars — Formatting, Naming, Errors, Structure, Interfaces, Tests, Quality and Static Analysis. Opinionated templates: `go_template.md` (Effective Go + Google Style) and `csharp_template.md` (Microsoft C# coding conventions + .NET design guidelines); `generic_template.md` as fallback for stacks without a template (TS, PHP and Python coming) |
 | `forbidden_patterns_template.md` | `forbidden_patterns.md` | Anti-patterns and architectures forbidden by default |
 | `testing_expectations_template.md` | `testing_expectation.md` | Testing expectations and coverage |
 | `deployment_rules_template.md` | `deployment_rules.md` | Deploy rules and environments |
@@ -165,7 +181,6 @@ These documents are the **source of truth** that skills such as `tester` and `de
 
 ### Other boilerplates
 
-- **`especs/testsReadme.md`** — test catalog (table to register suites, files, and how to run them in isolation).
 - **`especs/tdd/`** — created by `tester` during Red: `fase{N}.md` (Green plan) and `fase{N}Task.md` (checklist).
 
 ## How to use (Claude Code)
@@ -174,14 +189,13 @@ These documents are the **source of truth** that skills such as `tester` and `de
    - `.claude/skills/`
    - `.claude/rules/`
    - `.claude/agents/` (optional)
-   - `docs/harness/*_template.md`
-   - `especs/testsReadme.md` (optional)
+   - `docs/harness/*_template.md` and `docs/harness/code_conventions/*_template.md`
 
    **Alternative (dev container / no local clone):** invoke `get-my-tools` in Claude Code to list and install items from GitHub.
 
 2. **Materialize harness docs**: invoke `harness-create` (greenfield — asks questions and generates each doc from templates, including `features/`, installing `all-for-harness`), or rename and fill the templates manually.
 
-3. **Tune** skills and rules to the project stack (Jira, npm, Graphify, uv/Python, etc.) — many skills assume MCP integrations (Atlassian, Snyk, docs-mcp, etc.).
+3. **Tune** skills and rules to the project stack (Jira, npm, Graphify, uv/Python, etc.) — many skills assume MCP integrations (Atlassian, docs-mcp, etc.).
 
 4. **Optional — legacy project**: invoke `legacy-explainer` to generate initial documentation from existing code.
 
@@ -195,26 +209,38 @@ These documents are the **source of truth** that skills such as `tester` and `de
 
 Same steps, swapping `.claude/` for `.cursor/` and rule `.md` for `.mdc`. Cursor’s `get-my-tools` installs under `.cursor/`.
 
+## How to use (OpenCode)
+
+Same steps, swapping `.claude/` for `.opencode/`, and copying two more files: `.opencode/opencode.jsonc` (it registers the always-on rules) and the root `AGENTS.md` (OpenCode’s entry point: the map of rules, harness, agents and skills). Start an agent from the agent switcher or with `opencode run --agent <name>`. In OpenCode, `get-my-tools` installs under `.opencode/`.
+
 ## Repository structure
 
 ```
 .
 ├── .claude/                 # Claude Code kit
-│   ├── agents/
+│   ├── agents/              # inventore, scultore, pittore, ingegnere
 │   ├── rules/               # *.md
 │   └── skills/
+│       ├── amaterasu/       # cast/, paint/, sugoi/ + _jutsu/ modules
 │       └── controspia/      # Security block (+ offensive/, report/)
 ├── .cursor/                 # Cursor kit (mirror)
 │   ├── agents/
 │   ├── rules/               # *.mdc
-│   └── skills/              # mirror + controspia/ + amaterasu/ (Cursor)
+│   └── skills/
+├── .opencode/               # OpenCode kit (mirror)
+│   ├── agents/              # the four agents + one file per sub-agent
+│   ├── rules/               # *.md
+│   ├── skills/
+│   └── opencode.jsonc       # registers the always-on rules
+├── AGENTS.md                # OpenCode entry point
+├── assets/                  # README image
 ├── docs/                    # Human-written
-│   └── harness/             # Templates (incl. features)
-├── especs/                  # AI-generated (design docs, waves, phases, handoffs, reports)
-│   └── testsReadme.md
+│   └── harness/             # Templates (incl. code_conventions/ and features)
 ├── README.md                # Portuguese
 └── README-ENG.md            # English
 ```
+
+`especs/` (AI-generated: design docs, waves, phases, handoffs, reports) is not part of this repository: the skills and agents create it in the target project.
 
 The `drafts/` folder holds work-in-progress drafts and is **not** part of the stable kit (it is in `.gitignore`).
 
@@ -223,9 +249,9 @@ The `drafts/` folder holds work-in-progress drafts and is **not** part of the st
 - **Simple MVC by default** — no global DDD, Clean/Hexagonal, or CQRS unless explicitly requested (see `forbidden_patterns`).
 - **Documentation before structural changes** — the agent reads harness docs; it does not invent rules; features require the user’s 4 answers.
 - **GoF patterns only from project docs** — via `design-patterns-coder` / docs-mcp, never from model memory.
-- **Closed-scope skills** — each covers one flow (TDD, patterns, audit, dependencies, Jira, …).
+- **Closed-scope skills** — each covers one flow (TDD, patterns, audit, quality gate, Jira, …).
 - **Editable boilerplate** — generic templates; the concrete project fills in the details.
-- **Claude / Cursor parity** — the same kit on both agents; keep the folders aligned when changing skills or rules.
+- **Claude / Cursor / OpenCode parity** — the same kit on the three hosts; keep the three folders aligned when changing skills, rules or agents.
 
 ## License
 

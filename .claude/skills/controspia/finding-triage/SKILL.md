@@ -10,6 +10,8 @@ Every other skill in this repo *generates* findings. This skill *closes the loop
 
 The dispositions match `owasp-audit`'s Three-Disposition rule: **Fixed**, **Deferred**, or **Accepted Risk**. False positive is a fourth — but it isn't a disposition for a real finding, it's a determination that there *is* no finding.
 
+**Findings produced by the project's quality gate** (the `babylon-gardens` scanners — Gitleaks, Semgrep, gosec, Bandit, Biome and the other gate tools) follow the `babylon-gate` project rule, which wins over this skill: a finding the agent believes is a false positive is **not silenced** — it is recorded as **Accepted Risk** with the reason, and the user decides. For those findings the agent never offers or applies a suppression, an allow-list entry, an inline disable, an ignore file or a baseline.
+
 This skill works on findings from any source: SAST output, DAST scanner, dependency advisory, manual audit, threat-hunt hit, pentest report, vendor disclosure, internal red-team writeup, bug bounty submission.
 
 Cross-references:
@@ -22,7 +24,7 @@ Cross-references:
 
 Before working through this skill, orient yourself in the project in scope so findings map to real nodes and documented constraints rather than generic patterns (when you have access to its codebase in this workspace):
 
-- **Graphify first.** If `graphify-out/` exists, read `graphify-out/GRAPH_REPORT.md` and run `graphify query "<question>" --graph graphify-out/graph.json` to learn the project's nodes, entry points, and dependencies, then open only the files the graph points at. If `graphify-out/` or the `graphify` CLI is missing, fall back to reading the workspace directly. (Mirrors the `graphify-first` project rule.)
+- **Graphify first.** If `graphify-out/` exists, read `graphify-out/GRAPH_REPORT.md` and run `graphify query "<question>" --graph graphify-out/graph.json` to learn the project's nodes, entry points, and dependencies, then open only the files the graph points at. If `graphify-out/` or the `graphify` CLI is missing, do not fall back on your own: ask the user whether to generate the graph (`legacy-explainer` skill) or to proceed by reading the workspace directly, and wait for the answer. When this skill runs inside a squadra (a sub-agent that cannot ask the user), return that question to the parent agent (Ingegnere) in the report instead of falling back. (Mirrors the `graphify-first` project rule.)
 - **Harness docs next.** If `docs/harness/` exists (created by `harness-create` or `legacy-explainer`), read the relevant docs — `architecture_rules.md`, `domain_invariantes.md`, `forbidden_patterns.md`, `operational_constraints.md`, `testing_expectation.md`, and any `features/feature-*.md` — and treat them as binding context: calibrate severity and remediation against them, rank a finding that breaks a documented invariant or forbidden pattern above a generic one, and never propose a fix that violates the harness. If a doc is absent, use what exists and say so; do not invent project rules. (Mirrors the `all-for-harness` project rule.)
 
 ## Workflow
@@ -98,11 +100,13 @@ The scanner's CVSS or severity rating is a starting point, not the answer. Adjus
 | **Fix now** (synonym: **Fixed**) | Patch / mitigation deployable within the severity's SLA | Fix description, deploy plan, verification method |
 | **Defer** | Severity warrants action, but operational constraints make immediate fix infeasible | Reason for deferral, new deadline, who owns, alerting if conditions change before deadline |
 | **Accept risk** | Fix isn't planned at current configuration | (1) Why fix doesn't apply, (2) Compensating controls, (3) Re-evaluation trigger |
-| **False positive** | Not actually a vulnerability | Evidence for the determination, scanner rule ID to suppress (with care) |
+| **False positive** | Not actually a vulnerability | Evidence for the determination, scanner name + rule ID. Quality-gate finding: recorded as **Accepted Risk** with the reason, the user decides, no suppression. Any other source: scanner rule ID to suppress (with care) |
 
 **On Defer:** severity does NOT change because you decided to defer. Recording a "High deferred to Q3" is honest; downgrading a High to Medium because Q3 is far away is risk-laundering.
 
 **On Accept Risk:** all three fields are required. An "Accepted Risk" without all three is a real finding being silently dropped. The re-evaluation trigger is the most-skipped field — name a specific condition (plan upgrade, dependency bump, traffic pattern change, audit anniversary).
+
+**On false positives from the quality gate:** write the False Positive template below (what the scanner claimed, why it is not real), title it `ACCEPTED RISK (false positive)`, and hand the decision to the user. The finding stays visible in the gate's report until the user decides; an explicit user request to silence it is a `babylon-gate` override, handled as that rule prescribes.
 
 ### Step 5 — Write the disposition
 
@@ -197,6 +201,10 @@ Produce a ticket-ready writeup. Use one of these templates depending on disposit
 [Specific evidence — code path not reachable, version contains the fix, etc.]
 
 ### Suppression decision
+Quality-gate finding (reported by the `babylon-gardens` gate) — no suppression is offered:
+- [ ] Recorded as ACCEPTED RISK (false positive) with the reason above — the user decides (`babylon-gate` rule)
+
+Finding from any other source:
 - [ ] Suppress this exact finding (location + rule ID)
 - [ ] Add allow-list rule (with care — broad suppression breeds blind spots)
 - [ ] No suppression — re-evaluate if it returns

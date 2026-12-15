@@ -10,23 +10,30 @@ pre-commit:
       run: gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml
     - name: gofmt
       glob: "**/*.go"
-      exclude: ["vendor/**"]
+      exclude: ["vendor/**", ".claude/**", ".cursor/**", ".opencode/**"]
       run: gofmt -w {staged_files}
       stage_fixed: true
     - name: ruff-format
       glob: "**/*.py"
-      exclude: [".venv/**", "venv/**"]
+      exclude: [".venv/**", "venv/**", ".claude/**", ".cursor/**", ".opencode/**"]
       run: ruff format {staged_files}
       stage_fixed: true
     - name: biome-format
       glob: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs"]
-      exclude: ["node_modules/**", "vendor/**"]
+      exclude: ["node_modules/**", "vendor/**", ".claude/**", ".cursor/**", ".opencode/**"]
       run: biome format --write --no-errors-on-unmatched {staged_files}
       stage_fixed: true
     - name: php-cs-fixer
       glob: "**/*.php"
-      exclude: ["vendor/**"]
-      run: php-cs-fixer fix --config=.php-cs-fixer.dist.php --path-mode=intersection --show-progress=none {staged_files}
+      exclude: ["vendor/**", ".claude/**", ".cursor/**", ".opencode/**"]
+      # The config SETUP writes, else the repo's own .php-cs-fixer.php (same choice as scripts/quality/run.sh).
+      run: php-cs-fixer fix --config="$([ -e .php-cs-fixer.dist.php ] && echo .php-cs-fixer.dist.php || echo .php-cs-fixer.php)" --path-mode=intersection --show-progress=none {staged_files}
+      stage_fixed: true
+    - name: dotnet-format
+      glob: "**/*.cs"
+      exclude: ["**/bin/**", "**/obj/**", ".claude/**", ".cursor/**", ".opencode/**"]
+      # Whitespace only, straight from the folder: no solution load, no restore.
+      run: dotnet format whitespace . --folder --include {staged_files}
       stage_fixed: true
 
 pre-push:

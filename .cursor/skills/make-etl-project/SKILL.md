@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 # Make ETL Project
 
-Scaffolds a Python ETL/migration project expecting a **source** and a **target** database. Requires Python 3.11+; prefer `uv`, fallback venv.
+Scaffolds a Python ETL/migration project expecting a **source** and a **target** database. Requires Python 3.11+. `uv` is required (`uv --version`; missing → tell the user to install it and stop): every command below runs through `uv run`, so no virtualenv is activated by hand.
 
 ## Step 1 — Ask (only what's missing)
 
@@ -25,7 +25,7 @@ Connection strings are secrets: put placeholder URLs in `.env.example` (never wr
 ## Step 2 — Install
 
 ```bash
-uv init <name> && cd <name>
+uv init --package --name etl <name> && cd <name>
 uv add sqlalchemy pandas numpy python-dotenv
 uv add --dev pytest
 # drivers per engines chosen, e.g.:
@@ -33,17 +33,20 @@ uv add "psycopg[binary]"     # postgres
 uv add pymysql               # mysql
 ```
 
+`--package --name etl` makes the project an installable package named `etl`: `uv` creates `src/etl/__init__.py` and installs it into the environment, so `etl` imports under `uv run` from the code and from `tests/`. It also writes a placeholder `main()` in `__init__.py`, wired to a console script `etl` in `pyproject.toml` — point both at the pipeline entrypoint or remove them.
+
 ## Step 3 — Structure
 
 ```
 src/etl/
+├── __init__.py       # created by `uv init --package`
 ├── config.py         # reads SOURCE_DATABASE_URL / TARGET_DATABASE_URL from env
 ├── connections.py    # create_engine() for source and target (pool_pre_ping=True)
 ├── extract.py        # queries → DataFrame (pd.read_sql, chunksize for big tables)
 ├── transform.py      # pure functions: DataFrame in → DataFrame out
 ├── load.py           # DataFrame → target (to_sql / SQLAlchemy Core upserts)
 ├── pipeline.py       # orchestrates E→T→L per table, logs row counts
-└── __main__.py       # python -m etl [--tables ...] [--dry-run]
+└── __main__.py       # uv run python -m etl [--tables ...] [--dry-run]
 tests/
 ├── test_extract.py
 ├── test_transform.py
@@ -67,4 +70,4 @@ No test touches real source/target databases. Feature work follows the [`tester`
 
 ## Step 5 — Verify & report
 
-Run `pytest` and a `--dry-run` of the pipeline if connections were provided. Report: engines/drivers installed, structure, idempotency strategy, test result.
+Run `uv run pytest` and a `--dry-run` of the pipeline (`uv run python -m etl --dry-run`) if connections were provided. Report: engines/drivers installed, structure, idempotency strategy, test result.

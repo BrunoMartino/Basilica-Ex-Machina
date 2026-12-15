@@ -1,5 +1,6 @@
 ---
 description: Data sent to LLMs is TOON-formatted; no exceptions
+alwaysApply: true
 ---
 
 # LLM payloads

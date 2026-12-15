@@ -50,7 +50,7 @@ Only when the user explicitly invokes this skill, unless the same message says o
 
 1. `graphify-out/graph.json` and `graphify-out/GRAPH_REPORT.md` exist → read the report, fill gaps with `graphify query "<question>" --graph graphify-out/graph.json`, confirm in the cited source. Evidence mode `graph`.
 2. Graph or CLI missing → follow the `graphify-first` rule (ask the user). Going on without it = evidence mode `workspace-scan`, stated on the board and in the reply.
-3. Always census: every source file, one path per line, to `<scratch>/census.txt` (`git ls-files`, minus vendored, generated, lock and binary files). Files on disk and absent from the graph count.
+3. Always census: every source file, one path per line, to `<scratch>/census.txt` (`git ls-files`, minus vendored, generated, lock and binary files, and minus the agent-kit folders `.claude/`, `.cursor/`, `.opencode/`). Files on disk and absent from the graph count.
 4. Never proceed from assumption.
 
 ## 1 — Inventory
@@ -92,7 +92,7 @@ Only when the user explicitly invokes this skill, unless the same message says o
 
 | Section | Content |
 |---|---|
-| hero | Eyebrow: stack. `h1`: project. Lede: what it is, two sentences. Board: `.tz` = `EVIDENCE · graph` or `workspace-scan`; `.time` = `{{files}} files`; `dl`: `{{dirs}}` directories, modules, relations, entry points, `{{orphan}}`, `{{dead}}`, `{{edge-case}}` |
+| hero | Eyebrow: stack. `h1`: project. Lede: what it is, two sentences. Board: `.tz` = `EVIDENCE · graph` or `workspace-scan`; `.time` = `{{files}} files`; `dl`, 6 pairs (abbelire's cap): `{{dirs}}` directories, modules, relations, entry points, orphan / dead as one pair (`{{orphan}} / {{dead}}`), `{{edge-case}}` edge cases |
 | `#map` (required) | One `map` of the whole system in a `.split` with its pane. `.rules` (depends on / must not depend on) only when the harness or the graph states them |
 | `#flows` | 1–3 real flows, each a stepper of ≤ 9 steps; each step cites `path:symbol`. More than 3 candidates → one AskQuestion: which to tell |
 | `#modules` (required) | Per map node, a `.frame.panel`: `h3 > code` path, one-sentence role, `ul.col-list` of ≤ 8 key files → role. A module that is a story of its own (pipeline, state machine, ≥ 6 related files) also gets a zoom diagram |
@@ -138,8 +138,10 @@ Page not in English → add `"labels": {"selected", "what", "watch", "prev", "ne
 ```bash
 sh .cursor/skills/sistina-arch/scripts/build.sh --title "<project> architecture" \
   --body <scratch>/body.html --files <scratch>/census.txt --status <scratch>/status.tsv \
-  -o especs/architecture-map.html
+  -o especs/asBuilt/architecture-map.html
 ```
+
+The output folder is abbelire's `especs/asBuilt/`, spelled by its folder-naming-case rule (`as_built` under snake_case, `asBuilt` under camelCase or when no convention is documented).
 
 It generates census and anomalies, fills the counts, lints every diagram (caps, wire endpoints, keyboard reach, text ≥ 10px, pane data) and runs the abbelire build with the viewer. Fix only what it names; after four rounds report what remains. Never edit the scripts, the viewer or the stylesheet to pass.
 

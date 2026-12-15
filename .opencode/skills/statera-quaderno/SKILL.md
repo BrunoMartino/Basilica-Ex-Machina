@@ -4,7 +4,7 @@ description: >-
   Installs the Statera-Quaderno WordPress + WooCommerce MCP locally from
   github.com/BrunoMartino/Statera-Quaderno-MCP: clones, tests and builds the Go
   binary, prepares one .env per store, registers one server per store in the
-  project .mcp.json for Claude Code, then prints the .env variables the user
+  project .opencode/opencode.jsonc for OpenCode, then prints the .env variables the user
   must fill. Use when the user asks to install or configure Statera-Quaderno,
   statera-quaderno-mcp, or the WordPress/WooCommerce content MCP.
 disable-model-invocation: true
@@ -12,7 +12,7 @@ disable-model-invocation: true
 
 # Statera-Quaderno MCP
 
-Installs [Statera-Quaderno-MCP](https://github.com/BrunoMartino/Statera-Quaderno-MCP) locally and wires it as a Claude Code MCP. One process = one `.env` = one store (`WP_BASE_URL`). **Does not** write store secrets anywhere: the clone's `.env` is created from `.env.example` and filled by the user. Never edit the **project** `.env` (rule `dont-write-env`).
+Installs [Statera-Quaderno-MCP](https://github.com/BrunoMartino/Statera-Quaderno-MCP) locally and wires it as an OpenCode MCP. One process = one `.env` = one store (`WP_BASE_URL`). **Does not** write store secrets anywhere: the clone's `.env` is created from `.env.example` and filled by the user. Never edit the **project** `.env` (rule `dont-write-env`).
 
 Upstream `README.md` / `README-eng.md` is the source of truth if steps diverge: follow it.
 
@@ -71,26 +71,29 @@ cp .env.example .env.<store>   # single store: .env
 
 Do **not** fill secret values. Only the user edits these files.
 
-## Step 6 — Register Claude Code MCP
+## Step 6 — Register OpenCode MCP
 
-Create or merge into **project root** `.mcp.json` (do not clobber other servers). One entry per store; secrets stay in the clone env file referenced by `DOTENV_PATH`, never inlined here.
+Merge into the **project** config `.opencode/opencode.jsonc` (if the project keeps its OpenCode config in a root `opencode.json` / `opencode.jsonc` instead, use that file), under `mcp.servers` — do not clobber other servers or the other keys (`instructions`, ...). One entry per store; secrets stay in the clone env file referenced by `DOTENV_PATH`, never inlined here.
 
-```json
+```jsonc
 {
-  "mcpServers": {
-    "statera-quaderno": {
-      "command": "/ABS/PATH/Statera-Quaderno-MCP/bin/statera-quaderno-mcp",
-      "env": {
-        "DOTENV_PATH": "/ABS/PATH/Statera-Quaderno-MCP/.env"
+  "mcp": {
+    "servers": {
+      "statera-quaderno": {
+        "type": "local",
+        "command": ["/ABS/PATH/Statera-Quaderno-MCP/bin/statera-quaderno-mcp"],
+        "environment": {
+          "DOTENV_PATH": "/ABS/PATH/Statera-Quaderno-MCP/.env"
+        }
       }
     }
   }
 }
 ```
 
-With several stores, name each server `statera-quaderno-<store>` and point `DOTENV_PATH` to `.env.<store>`. Replace `/ABS/PATH` with the real clone path.
+With several stores, name each server `statera-quaderno-<store>` and point `DOTENV_PATH` to `.env.<store>`. Replace `/ABS/PATH` with the real clone path. `command` is an array (executable first, then its arguments); there is no `args` key.
 
-Ask the user to restart the Claude Code session (or run `claude mcp list` to confirm). Startup refuses with `AUTH_MISSING` until the env file is filled.
+Ask the user to run `opencode mcp list` to confirm each server is listed and connected. Startup refuses with `AUTH_MISSING` until the env file is filled.
 
 ## Step 7 — Final chat output (mandatory)
 
@@ -101,8 +104,8 @@ End the turn with this block (adapt paths and stores). Never print real values.
 
 - Clone: `<ABS>/Statera-Quaderno-MCP`
 - Binary: `<ABS>/Statera-Quaderno-MCP/bin/statera-quaderno-mcp`
-- MCP servers: `<names>` (in project `.mcp.json`)
-- Fill the env file(s) below, restart Claude Code / `claude mcp list`, then try `list_posts`.
+- MCP servers: `<names>` (in project `.opencode/opencode.jsonc`)
+- Fill the env file(s) below, run `opencode mcp list`, then try `list_posts`.
 
 ### Fill `<ABS>/Statera-Quaderno-MCP/.env[.<store>]`
 

@@ -2,7 +2,7 @@
 name: get-my-tools
 description: >-
   Inventories BrunoMartino/Basilica-Ex-Machina on GitHub and installs selected
-  skills, rules, and harness docs into the current project for the agent that
+  skills, rules, agents, and harness docs into the current project for the agent that
   invoked the skill (OpenCode, Claude Code, or Cursor). Use when the user
   asks to bring/install harness tools, bootstrap that agent's config in a dev
   container, or names specific skills/rules/docs to copy from Basilica-Ex-Machina.
@@ -14,7 +14,7 @@ disable-model-invocation: true
 ## When to use
 
 - Apply **only when the user explicitly invokes this skill**, unless the same message says otherwise.
-- Use when the user wants to **install or bring** skills, rules, or docs from [Basilica-Ex-Machina](https://github.com/BrunoMartino/Basilica-Ex-Machina) into the **current project**.
+- Use when the user wants to **install or bring** skills, rules, agents, or docs from [Basilica-Ex-Machina](https://github.com/BrunoMartino/Basilica-Ex-Machina) into the **current project**.
 - Use in **dev containers** or environments without access to a local clone or WSL terminal.
 - Use when the user names specific items to install (e.g. `tester`, `all-for-harness`, `all rules`) — in that case **skip listing** and install directly.
 
@@ -55,18 +55,24 @@ State the resolved host in one short line before inventory. Do not install into 
 
 ### Paths for the resolved host
 
-| Host | Skills (remote and local) | Rules | Personal skills (explicit request only) |
-|------|---------------------------|-------|----------------------------------------|
-| OpenCode | `.opencode/skills/<name>/` | `.opencode/rules/*.md` | `~/.config/opencode/skills/` |
-| Claude Code | `.claude/skills/<name>/` | `.claude/rules/*.md` | `~/.claude/skills/` |
-| Cursor | `.cursor/skills/<name>/` | `.cursor/rules/*.mdc` | `~/.cursor/skills/` |
+| Host | Skills (remote and local) | Rules | Agents | Personal skills (explicit request only) |
+|------|---------------------------|-------|--------|----------------------------------------|
+| OpenCode | `.opencode/skills/<name>/` | `.opencode/rules/*.md` | `.opencode/agents/*.md` | `~/.config/opencode/skills/` |
+| Claude Code | `.claude/skills/<name>/` | `.claude/rules/*.md` | `.claude/agents/*.md` | `~/.claude/skills/` |
+| Cursor | `.cursor/skills/<name>/` | `.cursor/rules/*.mdc` | `.cursor/agents/*.md` | `~/.cursor/skills/` |
+
+OpenCode only — entry point and config (part of `full kit`, or by name):
+
+| Category | Remote path | Local destination |
+|----------|-------------|-------------------|
+| Entry point | `AGENTS.md` | project root |
+| Config | `.opencode/opencode.jsonc` | `.opencode/` |
 
 Shared, every host:
 
 | Category | Remote path | Local destination |
 |----------|-------------|-------------------|
-| Harness templates | `docs/harness/*_template.md` | `docs/harness/` |
-| Test catalog | `especs/testsReadme.md` | `especs/` |
+| Harness templates | `docs/harness/*_template.md` and `docs/harness/code_conventions/*_template.md` | `docs/harness/` (the `code_conventions/` subfolder is kept) |
 
 Hooks and other dev-toolkit paths under the host root (`.opencode/hooks/`, `.claude/hooks/`, `.cursor/hooks/`) go in the **Other** category when inventory finds them. Do **not** list `drafts/` or repo-only content unrelated to the kit.
 
@@ -78,11 +84,16 @@ Determine whether the user already named what to install.
 
 - Skill names: `tester`, `code-commenter`, `get-that-task`
 - Rule stems: `all-for-harness`, `less-talk`, `dont-write-env`
-- Doc paths or bundles: `harness templates`, `all rules`, `especs/testsReadme.md`
+- Agent names: `scultore`, `pittore`, `ingegnere`, `inventore`
+- Doc paths or bundles: `harness templates`, `all rules`, `docs/harness/code_conventions/go_template.md`
 
 **Show catalog first** when the user invokes the skill without naming items (e.g. "get my tools", "what can I install from Basilica-Ex-Machina?").
 
-Accept aliases: folder names, rule filenames without extension, and bundle keywords (`all skills`, `all rules`, `harness templates`, `full kit`).
+Accept aliases: folder names, rule and agent filenames without extension, and bundle keywords (`all skills`, `all rules`, `all agents`, `harness templates`, `full kit`).
+
+`full kit` = every skill, rule and agent of the resolved host + the harness templates; on OpenCode also `AGENTS.md` and `.opencode/opencode.jsonc`.
+
+An agent asked for by name on OpenCode comes with the sub-agent files it spawns (section 3 of the remote `AGENTS.md` maps them, e.g. `scultore` → `cinzel`); say so in the confirmation line.
 
 ## Step 3 — Inventory source repo (read-only)
 
@@ -91,7 +102,7 @@ Source repository:
 - **GitHub**: `https://github.com/BrunoMartino/Basilica-Ex-Machina`
 - **Branch**: `main`
 
-Inventory **only the resolved host's** skill and rule trees, plus the shared paths above.
+Inventory **only the resolved host's** skill, rule and agent trees, plus the shared paths above (and, on OpenCode, `AGENTS.md` and `.opencode/opencode.jsonc`).
 
 Try these methods **in order** (stop at first that works):
 
@@ -111,8 +122,9 @@ Present a **categorized** markdown list. Name the resolved host in the heading.
 
 1. **Skills** — name + one-line description
 2. **Rules** — filename
-3. **Harness templates** — filename
-4. **Other** — e.g. `especs/testsReadme.md`, hooks if present
+3. **Agents** — filename
+4. **Harness templates** — filename (those under `code_conventions/` with the subfolder)
+5. **Other** — hooks if present; on OpenCode, `AGENTS.md` and `.opencode/opencode.jsonc`
 
 Ask which items to install. Support multi-select and bundles.
 
@@ -122,7 +134,7 @@ Map names to remote paths under the resolved host, confirm the resolved set in *
 
 ## Step 5 — Permission gate (before any write)
 
-Check whether any target path **already exists** in the workspace.
+Check whether any target path **already exists** in the workspace — agents, `AGENTS.md` and `.opencode/opencode.jsonc` included (a project that already runs OpenCode usually has the last two).
 
 **Stop and ask** before writing when conflicts exist. Offer:
 
@@ -147,6 +159,16 @@ Rules:
 - Create parent directories as needed.
 - Do **not** copy `drafts/` or unrelated repo root files.
 - **Never** create, edit, or overwrite `.env`. If a copied skill documents env vars, update `.env.example` only when the user asks.
+
+### OpenCode: register the rules you install
+
+On OpenCode a rule file under `.opencode/rules/` is inert until it is registered. For every rule installed there, in the same step:
+
+- **Always-on rule** (listed under `instructions` in the remote `.opencode/opencode.jsonc`): add `.opencode/rules/<rule>.md` to the `instructions` array of the project's `.opencode/opencode.jsonc`. Create the file when it is missing (`"$schema": "https://opencode.ai/config.json"` plus that array); never add an entry that is already there; edit it as text so its comments and other keys stay.
+- **Conditional rule** (listed in the on-demand list of section 1 of the remote `AGENTS.md`): copy its bullet — path and condition — into the on-demand list of the project's `AGENTS.md`, never twice. No such list yet: append a `## On-demand rules` section with the line "On-demand rules are read, in full, before planning or editing when their condition holds:" and the bullet. No `AGENTS.md` yet: create it with that section only.
+- A rule that is in neither remote list is reported as installed but **not registered**.
+
+These are additions to files the project may already have, not overwrites: name them in the confirmation line of Step 4/5. When `AGENTS.md` and `.opencode/opencode.jsonc` themselves were installed in this run (`full kit`), their entries are already there — check, do not duplicate. Claude Code and Cursor need no registration.
 
 ### Fetch patterns
 
@@ -176,6 +198,7 @@ End with a **short summary**:
 
 - **Host**: OpenCode, Claude Code, or Cursor
 - **Installed**: item names and local paths
+- **Registered** (OpenCode only): entries added to `instructions` in `.opencode/opencode.jsonc` and bullets added to the `AGENTS.md` on-demand list; rules left unregistered
 - **Skipped**: already present (if user chose skip)
 - **Overwritten**: paths replaced (if any)
 - **Failed**: paths that could not be fetched, with error hint
@@ -189,6 +212,6 @@ Examples: [examples.md](examples.md).
 - **Never** install into Claude Code's bundled/internal skills, or into `~/.cursor/skills-cursor/`.
 - Personal skills only on explicit request: `~/.config/opencode/skills/`, `~/.claude/skills/`, or `~/.cursor/skills/` for that host.
 - **Never** edit `.env`; only `.env.example` when explicitly requested.
-- Default destination is the **project** host root plus `docs/` and `especs/`, not personal skills, unless the user says otherwise.
+- Default destination is the **project** host root plus `docs/harness/` (and, on OpenCode, the root `AGENTS.md`), not personal skills, unless the user says otherwise.
 - If GitHub is unreachable or auth fails, report in **one sentence** and stop.
 - Do **not** invent catalog entries — only install paths confirmed by inventory.

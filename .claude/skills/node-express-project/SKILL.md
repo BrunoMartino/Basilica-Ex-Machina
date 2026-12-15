@@ -1,10 +1,10 @@
 ---
 name: node-express-project
 description: >-
-  Scaffolds a Node.js + Express + TypeScript development environment via npm
+  Scaffolds a Node.js + Express + TypeScript (ESM) development environment via npm
   or bun (asks the user), with Zod validation, Prisma or Drizzle ORM (asks the
   user), response-delivery optimization (compression, clustering/worker
-  threads), and Jest for automated tests. Use when the user asks to create or
+  threads), and Vitest for automated tests. Use when the user asks to create or
   bootstrap an Express project or API.
 disable-model-invocation: true
 ---
@@ -23,14 +23,31 @@ Single AskQuestion call:
 
 ## Step 2 — Install
 
-Base (adapt `npm i` ↔ `bun add`, `npm i -D` ↔ `bun add -d`):
+Base (adapt `npm i` ↔ `bun add`, `npm i -D` ↔ `bun add -d`); `npm pkg set type=module` writes `"type": "module"` into `package.json`:
 
 ```bash
 npm init -y
+npm pkg set type=module
 npm i express zod helmet cors compression
-npm i -D typescript tsx @types/node @types/express @types/cors @types/compression \
-  jest ts-jest @types/jest supertest @types/supertest
-npx tsc --init --rootDir src --outDir dist --strict true --esModuleInterop true
+npm i -D typescript tsx vitest supertest @types/node @types/express @types/cors @types/compression @types/supertest
+```
+
+Do not run `tsc --init` — what it writes changes between TypeScript versions. Write `tsconfig.json`:
+
+```json
+{
+  "compilerOptions": {
+    "target": "es2023",
+    "module": "nodenext",
+    "rootDir": "src",
+    "outDir": "dist",
+    "types": ["node"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true
+  },
+  "include": ["src"]
+}
 ```
 
 ORM (per answer):
@@ -49,37 +66,56 @@ Parallelism (per answer): `npm i piscina` (worker pool) — cluster mode needs n
 ```
 src/
 ├── app.ts            # express app: helmet, cors, compression, json, routes
+├── app.test.ts       # tests sit beside the code: src/**/*.test.ts
 ├── server.ts         # listen (+ optional cluster bootstrap)
 ├── routes/
 ├── controllers/
 ├── services/
 ├── middlewares/validate.ts   # zod middleware
 └── workers/          # piscina tasks, if chosen
-tests/
 ```
 
 Key files — `middlewares/validate.ts`:
 
 ```typescript
-import { AnyZodObject } from "zod";
-import { Request, Response, NextFunction } from "express";
+import { z, type ZodType } from "zod";
+import type { Request, Response, NextFunction } from "express";
 
-export const validate = (schema: AnyZodObject) =>
+export const validate = (schema: ZodType) =>
   (req: Request, res: Response, next: NextFunction) => {
     const result = schema.safeParse({ body: req.body, query: req.query, params: req.params });
-    if (!result.success) return res.status(400).json({ errors: result.error.flatten() });
+    if (!result.success) return res.status(400).json({ errors: z.flattenError(result.error) });
     next();
   };
 ```
 
-`app.ts` order: `helmet()` → `cors({ origin: [...] })` → `compression()` → `express.json({ limit: "1mb" })` → routes → error handler. Update `.env.example` (never `.env`) with `PORT` and `DATABASE_URL` placeholders.
+`app.ts` order: `helmet()` → `cors({ origin: [...] })` → `compression()` → `express.json({ limit: "1mb" })` → routes (`GET /health` among them) → error handler. The project is ESM (`"type": "module"` + `module: nodenext`): every relative import carries the `.js` extension, in sources and tests alike (`import { app } from "./app.js"`). Update `.env.example` (never `.env`) with `PORT` and `DATABASE_URL` placeholders.
 
-`package.json` scripts: `"dev": "tsx watch src/server.ts"`, `"build": "tsc"`, `"start": "node dist/server.js"`, `"test": "jest"`.
+`package.json` scripts: `"dev": "tsx watch src/server.ts"`, `"build": "tsc -p tsconfig.build.json"`, `"start": "node dist/server.js"`, `"test": "vitest run"`.
 
-## Step 4 — Jest
+Tests live under `src/` as `*.test.ts` (inside `rootDir`, so `tsc` accepts them); `tsconfig.build.json` keeps them out of `dist/`:
 
-`jest.config.js`: preset `ts-jest`, testEnvironment `node`, roots `["<rootDir>/tests"]`. Seed one passing integration test (supertest against `GET /health`) and follow the [`tester`](../tester/SKILL.md) skill for feature work (Red/Green).
+```json
+{
+  "extends": "./tsconfig.json",
+  "exclude": ["src/**/*.test.ts"]
+}
+```
+
+## Step 4 — Vitest
+
+`vitest.config.ts` at the project root:
+
+```typescript
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: { environment: "node", include: ["src/**/*.test.ts"] },
+});
+```
+
+Test files import `describe` / `it` / `expect` from `vitest` (no globals). Seed one passing integration test (`src/app.test.ts`, supertest against `GET /health`) and follow the [`tester`](../tester/SKILL.md) skill for feature work (Red/Green).
 
 ## Step 5 — Verify & report
 
-Run `npm run dev` (health check responds) and `npm test`. Report: manager/ORM chosen, packages installed, structure created, test result.
+Run `npm run dev` (health check responds), `npm test` and `npm run build` (it must pass and leave no `*.test.*` file under `dist/`). Report: manager/ORM chosen, packages installed, structure created, test result.

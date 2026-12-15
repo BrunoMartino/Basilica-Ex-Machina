@@ -6,32 +6,32 @@ disable-model-invocation: true
 
 # Create MinIO Docker
 
-Gera uma instalação MinIO single-node (Dockerfile + docker-compose) pronta para deploy no Coolify, com `install.md` documentando deploy, acesso, criação de buckets e credenciais.
+Generates a single-node MinIO installation (Dockerfile + docker-compose) ready to deploy on Coolify, with an `install.md` documenting deploy, access, bucket creation and credentials.
 
-## Informações a recolher antes de gerar
+## Information to collect before generating
 
-Pergunte ao usuário (ou infira do contexto) apenas o que faltar:
+Ask the user (or infer from context) only what is missing:
 
-1. **Diretório de destino** — default: `minio/` na raiz do projeto.
-2. **Domínios no Coolify** — um para a API S3 (porta 9000, ex.: `s3.example.com`) e um para a Console (porta 9001, ex.: `minio.example.com`).
-3. **Buckets iniciais** — nomes e se algum precisa de acesso anônimo de download (assets públicos).
+1. **Target directory** — default: `minio/` at the project root.
+2. **Coolify domains** — one for the S3 API (port 9000, e.g. `s3.example.com`) and one for the Console (port 9001, e.g. `minio.example.com`).
+3. **Initial buckets** — names, and whether any needs anonymous download access (public assets).
 
-## Ficheiros a gerar
+## Files to generate
 
-Use os templates de [templates.md](templates.md) **verbatim**, substituindo apenas os placeholders `<...>`:
+Use the templates in [templates.md](templates.md) **verbatim**, replacing only the `<...>` placeholders:
 
-| Ficheiro | Conteúdo |
-|----------|----------|
-| `<destino>/Dockerfile` | Imagem `quay.io/minio/minio` com `server /data --console-address ":9001"` |
-| `<destino>/docker-compose.yml` | Serviço `minio` + serviço one-shot `createbuckets` (mc) que cria os buckets no primeiro deploy |
-| `<destino>/install.md` | Passo a passo de deploy no Coolify, acesso, buckets e credenciais |
-| `.env.example` (raiz) | Placeholders das variáveis (ver secção Credenciais) |
+| File | Content |
+|------|---------|
+| `<target>/Dockerfile` | `quay.io/minio/minio` image with `server /data --console-address ":9001"` |
+| `<target>/docker-compose.yml` | `minio` service + one-shot `createbuckets` service (mc) that creates the buckets on the first deploy |
+| `<target>/install.md` | Step-by-step Coolify deploy, access, buckets and credentials |
+| `.env.example` (root) | Placeholders for the variables (see the credentials section) |
 
-## Regras de credenciais (obrigatório)
+## Credential rules (mandatory)
 
-- **Nunca** escrever valores reais de `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` em ficheiros versionados nem no `.env`. Apenas placeholders no `.env.example`; valores reais vão nas Environment Variables do Coolify.
-- No `install.md`, instruir o usuário a gerar senha forte (`openssl rand -hex 16`) e a criar uma **access key dedicada** (Console → Access Keys, ou `mc admin accesskey`) para as aplicações — as apps **não** usam as credenciais root.
-- Variáveis que as aplicações consomem (documentar no `.env.example` do projeto consumidor):
+- **Never** write real `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` values in versioned files or in `.env`. Only placeholders in `.env.example`; real values go in Coolify's Environment Variables.
+- In `install.md`, instruct the user to generate a strong password (`openssl rand -hex 16`) and to create a **dedicated access key** (Console → Access Keys, or `mc admin accesskey`) for the applications — apps do **not** use the root credentials.
+- Variables the applications consume (document them in the consuming project's `.env.example`):
 
 ```bash
 S3_ENDPOINT=https://s3.example.com
@@ -42,25 +42,25 @@ S3_REGION=us-east-1
 S3_FORCE_PATH_STYLE=true
 ```
 
-## Pontos específicos do Coolify (refletir no compose e no install.md)
+## Coolify specifics (reflect them in the compose file and in install.md)
 
-- Coolify usa Traefik como proxy: **não** publicar portas com `ports:`; declarar apenas `expose: [9000, 9001]` e mapear os dois domínios na UI do Coolify (domínio API → porta 9000, domínio Console → porta 9001).
-- Definir `MINIO_SERVER_URL=https://<dominio-api>` e `MINIO_BROWSER_REDIRECT_URL=https://<dominio-console>` — sem isso a Console e URLs pré-assinadas quebram atrás do proxy.
-- Volume nomeado para `/data` (Coolify persiste volumes nomeados entre deploys).
-- Healthcheck: `mc ready local` (disponível na imagem) ou `curl -f http://localhost:9000/minio/health/live`.
+- Coolify uses Traefik as its proxy: do **not** publish ports with `ports:`; declare only `expose: [9000, 9001]` and map the two domains in the Coolify UI (API domain → port 9000, Console domain → port 9001).
+- Set `MINIO_SERVER_URL=https://<api-domain>` and `MINIO_BROWSER_REDIRECT_URL=https://<console-domain>` — without them the Console and pre-signed URLs break behind the proxy.
+- Named volume for `/data` (Coolify persists named volumes across deploys).
+- Healthcheck: `mc ready local` (available in the image) or `curl -f http://localhost:9000/minio/health/live`.
 
-## Estrutura do install.md
+## install.md structure
 
-Seguir o template em [templates.md](templates.md). Secções obrigatórias:
+Follow the template in [templates.md](templates.md). Mandatory sections:
 
-1. **Pré-requisitos** — Coolify instalado, domínios com DNS apontado.
-2. **Deploy no Coolify** — criar resource Docker Compose, apontar para o repo/diretório, definir env vars, mapear domínios, deploy.
-3. **Formas de acesso** — Console web (login root), API S3 (endpoint + SDK/mc), exemplo de `mc alias set`.
-4. **Criação de buckets** — via serviço `createbuckets` do compose (automático), via Console e via `mc mb`; política anônima com `mc anonymous set download` quando aplicável.
-5. **Credenciais para ambientes** — criação de access key dedicada e bloco de variáveis para o `.env.example` das aplicações.
+1. **Prerequisites** — Coolify installed, domains with DNS pointed.
+2. **Deploy on Coolify** — create a Docker Compose resource, point it at the repo/directory, set the env vars, map the domains, deploy.
+3. **Access methods** — web Console (root login), S3 API (endpoint + SDK/mc), `mc alias set` example.
+4. **Bucket creation** — through the compose `createbuckets` service (automatic), through the Console and through `mc mb`; anonymous policy with `mc anonymous set download` when applicable.
+5. **Credentials for the environments** — creating the dedicated access key, and the variable block for the applications' `.env.example`.
 
-## Verificação final
+## Final verification
 
-- `docker compose config` valida sem erros.
-- Nenhum segredo real em ficheiro versionado.
-- `install.md` referencia os mesmos nomes de serviço, volume e variáveis usados no compose.
+- `docker compose config` validates with no errors.
+- No real secret in a versioned file.
+- `install.md` references the same service, volume and variable names used in the compose file.

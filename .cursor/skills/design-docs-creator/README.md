@@ -83,7 +83,7 @@ Mandatory sections **cannot be skipped**. The agent asks clarifying questions in
 
 ### Multi-item runs → implementation waves
 
-When the run covers **more than one** work item (features, fixes or a mix), the agent also writes `especs/design-docs/implementation.md` (next to the per-item TDDs): ordered **waves** grouping the items that can be implemented **in parallel by independent agents** — one agent lane per item with owned paths/modules, dependencies pushing items to later waves, exit criteria per wave, and a Mermaid dependency graph. Two items that write the same file, table or contract are never placed in the same wave.
+When the run covers **more than one** work item (features, fixes or a mix), the agent also writes `especs/design-docs/implementation.md` (next to the per-item TDDs): the fixed shape the `scultore` and `pittore` agents read — rules of execution, Wave 0 (platform prerequisites), then ordered **waves** grouping the lanes that can be implemented **in parallel by independent agents**: one lane per code feature folder (it may carry several items) with owned paths per layer (DB, Backend, Frontend) and a migration range, dependencies pushing items to later waves, exit criteria per wave, blocked items, a Mermaid dependency graph and a feature index. Two items that write the same file, table or contract are never placed in the same wave.
 
 ### Critical sections by project type
 
@@ -207,9 +207,9 @@ Use alongside other harness skills depending on the TDD topic:
 
 | Skill | When it complements a TDD |
 |-------|---------------------------|
-| [`coupling-analizer`](../coupling-analizer/SKILLL.md) | Evaluating module coupling before or during architecture design |
-| [`data-guardsman`](../data-guardsman/SKILL.md) | Encryption, data classification, secrets — feeds Security Considerations |
-| [`audit-guardsman`](../audit-guardsman/SKILL.md) | Audit logging for privileged operations |
+| [`coupling-analizer`](../coupling-analizer/SKILL.md) | Evaluating module coupling before or during architecture design |
+| [`controspia/owasp-audit`](../controspia/owasp-audit/SKILL.md) | OWASP Top 10 source audit: cryptographic failures, hardcoded secrets, access control, logging and monitoring failures — feeds Security Considerations |
+| [`controspia/api-audit`](../controspia/api-audit/SKILL.md) | OWASP API Security Top 10 audit of the endpoints in the API contracts (authentication, authorization, rate limiting) |
 | [`tester`](../tester/SKILL.md) | TDD implementation after the design is approved |
 | [`legacy-explainer`](../legacy-explainer/SKILL.md) | Brownfield context before writing a migration/refactor TDD |
 | [`get-that-task`](../get-that-task/SKILL.md) | Linking Epic/Ticket metadata to Jira issues |

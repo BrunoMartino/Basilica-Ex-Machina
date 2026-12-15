@@ -6,98 +6,80 @@ Expert guidance for optimising Shopify store performance including theme speed, 
 
 ### 1. Image Optimisation
 
-Images are typically the largest assets - optimise aggressively.
+Images are typically the Largest Contentful Paint (LCP) element - get their loading strategy right first.
+
+Use the `image_url` and `image_tag` filters. Together they serve the image from the Shopify CDN, generate `srcset`, and add `width` and `height` to prevent layout shift. The `img_url` filter is deprecated (replaced by `image_url`); do not use it or build CDN URLs by hand.
 
 **Use Shopify CDN Image Sizing:**
 ```liquid
 {# ❌ Don't load full-size images #}
 <img src="{{ product.featured_image.src }}" alt="{{ product.title }}">
 
-{# ✅ Use img_url filter with appropriate size #}
-<img
-  src="{{ product.featured_image | img_url: '800x800' }}"
-  alt="{{ product.featured_image.alt | escape }}"
-  loading="lazy"
-  width="800"
-  height="800"
->
+{# ✅ image_url + image_tag: CDN URL, srcset, width and height generated for you #}
+{{ product.featured_image | image_url: width: 800 | image_tag: loading: 'lazy' }}
 ```
+
+`image_url` needs a `width` or a `height` (maximum 5760px each); an image is never resized above its original dimensions.
 
 **Responsive Images:**
 ```liquid
+{# Default: Shopify generates a smart srcset up to the width in the URL #}
+{{ image | image_url: width: 1600 | image_tag: sizes: '(max-width: 600px) 400px, (max-width: 1200px) 800px, 1200px' }}
+
+{# Custom widths #}
+{{ image | image_url: width: 1600 | image_tag: widths: '400, 800, 1200, 1600', sizes: '(max-width: 600px) 400px, 800px' }}
+
+{# Manual markup, when you need full control #}
 <img
-  src="{{ image | img_url: '800x' }}"
+  src="{{ image | image_url: width: 800 }}"
   srcset="
-    {{ image | img_url: '400x' }} 400w,
-    {{ image | img_url: '800x' }} 800w,
-    {{ image | img_url: '1200x' }} 1200w,
-    {{ image | img_url: '1600x' }} 1600w
+    {{ image | image_url: width: 400 }} 400w,
+    {{ image | image_url: width: 800 }} 800w,
+    {{ image | image_url: width: 1200 }} 1200w
   "
   sizes="(max-width: 600px) 400px, (max-width: 1200px) 800px, 1200px"
   alt="{{ image.alt | escape }}"
+  width="{{ image.width }}"
+  height="{{ image.height }}"
   loading="lazy"
-  width="800"
-  height="800"
 >
 ```
 
 **Modern Image Formats:**
-```liquid
-<picture>
-  {# WebP for modern browsers #}
-  <source
-    type="image/webp"
-    srcset="
-      {{ image | img_url: '400x', format: 'pjpg' }} 400w,
-      {{ image | img_url: '800x', format: 'pjpg' }} 800w
-    "
-  >
 
-  {# Fallback to JPEG #}
-  <img
-    src="{{ image | img_url: '800x' }}"
-    srcset="
-      {{ image | img_url: '400x' }} 400w,
-      {{ image | img_url: '800x' }} 800w
-    "
-    alt="{{ image.alt | escape }}"
-    loading="lazy"
-  >
-</picture>
+Shopify detects which formats the client supports (for example WebP and AVIF) and selects the format automatically, so a `<picture>` element with per-format sources is not needed. The `format` parameter only accepts `pjpg` and `jpg`:
+
+```liquid
+{{ image | image_url: width: 800, format: 'pjpg' | image_tag }}
 ```
 
 **Lazy Loading:**
 ```liquid
-{# Native lazy loading #}
-<img
-  src="{{ image | img_url: '800x' }}"
-  alt="{{ image.alt | escape }}"
-  loading="lazy"
-  decoding="async"
->
+{# image_tag sets loading="lazy" automatically for images in sections further down the page #}
+{{ image | image_url: width: 800 | image_tag }}
 
-{# Eager load above-the-fold images #}
+{# Never lazy-load images in the initial viewport: load them eagerly #}
 {% if forloop.index <= 3 %}
-  <img src="{{ image | img_url: '800x' }}" loading="eager">
+  {{ image | image_url: width: 800 | image_tag: loading: 'eager' }}
 {% else %}
-  <img src="{{ image | img_url: '800x' }}" loading="lazy">
+  {{ image | image_url: width: 800 | image_tag: loading: 'lazy' }}
 {% endif %}
 ```
 
-**Preload Critical Images:**
+**LCP Image:**
 ```liquid
-{# In <head> for hero images #}
-<link
-  rel="preload"
-  as="image"
-  href="{{ section.settings.hero_image | img_url: '1920x' }}"
-  imagesrcset="
-    {{ section.settings.hero_image | img_url: '800x' }} 800w,
-    {{ section.settings.hero_image | img_url: '1920x' }} 1920w
-  "
-  imagesizes="100vw"
->
+{# Mark the LCP image: eager, high fetch priority, and an <img> (not a CSS background-image) #}
+{{
+  section.settings.hero_image
+  | image_url: width: 1920
+  | image_tag: loading: 'eager', fetchpriority: 'high', sizes: '100vw'
+}}
+
+{# Optional: preload: true sends a Link: rel=preload header with matching imagesrcset / imagesizes #}
+{{ section.settings.hero_image | image_url: width: 1920 | image_tag: preload: true, sizes: '100vw' }}
 ```
+
+Use `preload` sparingly: reserve it for one or two resources the browser discovers late, because overusing it competes with the browser's own prioritization.
 
 ### 2. JavaScript Optimisation
 
@@ -319,16 +301,15 @@ Optimise Liquid rendering for faster server response.
   {% endfor %}
 {% endfor %}
 
-{# ✅ Flatten or preprocess #}
-{% assign all_variants = collection.products | map: 'variants' | flatten %}
-{% for variant in all_variants limit: 50 %}
-  {{ variant.title }}
+{# ✅ Bound both loops and read only what the page displays #}
+{% for product in collection.products limit: 12 %}
+  {{ product.selected_or_first_available_variant.title }}
 {% endfor %}
 ```
 
 **Prefer render over include:**
 ```liquid
-{# ❌ include (slower, shared scope) #}
+{# ❌ include (deprecated: slower, shared scope) #}
 {% include 'product-card' %}
 
 {# ✅ render (faster, isolated scope) #}
@@ -447,11 +428,10 @@ Improve Google's Core Web Vitals metrics.
 ```liquid
 {# Optimise largest element load time #}
 
-{# 1. Preload hero image #}
-<link rel="preload" as="image" href="{{ hero_image | img_url: '1920x' }}">
+{# 1. Never lazy-load the LCP image, and mark it with fetchpriority="high" #}
+{{ hero_image | image_url: width: 1920 | image_tag: loading: 'eager', fetchpriority: 'high' }}
 
-{# 2. Use priority hint #}
-<img src="{{ hero_image | img_url: '1920x' }}" fetchpriority="high">
+{# 2. Use an <img>, not a CSS background-image, so the preload scanner finds it early #}
 
 {# 3. Optimise server response time (use Shopify CDN) #}
 
@@ -490,12 +470,7 @@ requestIdleCallback(() => {
 **Cumulative Layout Shift (CLS):**
 ```liquid
 {# 1. Always set width and height on images #}
-<img
-  src="{{ image | img_url: '800x' }}"
-  width="800"
-  height="600"
-  alt="Product"
->
+{{ image | image_url: width: 800 | image_tag }}  {# image_tag adds width and height #}
 
 {# 2. Reserve space for dynamic content #}
 <div style="min-height: 400px;">
@@ -517,7 +492,7 @@ Track performance metrics.
 **Measure Core Web Vitals:**
 ```javascript
 // Load web-vitals library
-import { getCLS, getINP, getLCP } from 'web-vitals';
+import { onCLS, onINP, onLCP } from 'web-vitals';
 
 function sendToAnalytics({ name, value, id }) {
   // Send to analytics
@@ -528,9 +503,9 @@ function sendToAnalytics({ name, value, id }) {
   });
 }
 
-getCLS(sendToAnalytics);
-getINP(sendToAnalytics);
-getLCP(sendToAnalytics);
+onCLS(sendToAnalytics);
+onINP(sendToAnalytics);
+onLCP(sendToAnalytics);
 ```
 
 **Performance Observer:**
@@ -548,12 +523,12 @@ observer.observe({ entryTypes: ['longtask'] });
 ## Performance Checklist
 
 **Images:**
-- [ ] Use `img_url` filter with appropriate sizes
+- [ ] Use `image_url` + `image_tag` with appropriate widths (not the deprecated `img_url`)
 - [ ] Implement responsive images with `srcset`
-- [ ] Add `loading="lazy"` to below-fold images
+- [ ] Add `loading="lazy"` to below-fold images only; never lazy-load the LCP image
 - [ ] Set explicit `width` and `height` attributes
-- [ ] Preload critical hero images
-- [ ] Use modern formats (WebP)
+- [ ] Set `fetchpriority="high"` on the LCP image; preload at most one or two late-discovered resources
+- [ ] Let the Shopify CDN negotiate the image format (WebP / AVIF)
 
 **JavaScript:**
 - [ ] Defer or async all non-critical scripts
@@ -584,18 +559,25 @@ observer.observe({ entryTypes: ['longtask'] });
 **Liquid:**
 - [ ] Cache expensive calculations
 - [ ] Use `limit` instead of manual breaks
-- [ ] Prefer `render` over `include`
+- [ ] Use `render`, not the deprecated `include`
 - [ ] Avoid nested loops
 
-**Core Web Vitals:**
+**Core Web Vitals** (LCP, CLS and INP are the Core Web Vitals; the thresholds below are Google's "good" values from web.dev, not Shopify figures):
 - [ ] LCP < 2.5s
 - [ ] INP < 200ms
 - [ ] CLS < 0.1
+- [ ] Use TTFB and FCP as diagnostics: they are not scored, but a slow TTFB points at Liquid rendering and a late FCP at render-blocking resources
+
+**Shopify tooling:**
+- [ ] Theme Store submissions need a minimum average Lighthouse performance score of 60 across the home, product and collection pages
+- [ ] Run `shopify theme check` to catch parser-blocking scripts, oversized assets and remote assets
+- [ ] Profile slow Liquid with the Shopify Theme Inspector for Chrome or `shopify theme profile`
+- [ ] Automate audits with Lighthouse CI and read real-user data in the Web Performance Dashboard
 
 ## Best Practices
 
 1. **Test on real devices** - Mobile 3G performance matters
-2. **Use Lighthouse** for performance audits
+2. **Use Lighthouse** for performance audits (Shopify benchmarks Theme Store themes with it; minimum average score 60)
 3. **Monitor Core Web Vitals** in production
 4. **Optimise above-the-fold** content first
 5. **Lazy load everything else** below the fold
@@ -604,3 +586,11 @@ observer.observe({ entryTypes: ['longtask'] });
 8. **Version assets** for effective caching
 9. **Compress images** before uploading
 10. **Regular performance audits** to catch regressions
+
+## Sources (verified 2026-12)
+
+- <https://shopify.dev/docs/storefronts/themes/best-practices/performance> — Core Web Vitals, TTFB / FCP, LCP image rules, `preload`, Liquid recommendations, Lighthouse score of 60, tools
+- <https://shopify.dev/docs/api/liquid/filters/image_url>, `/image_tag`, `/img_url` — parameters, automatic format selection, lazy loading default, `img_url` deprecation
+- <https://shopify.dev/docs/storefronts/themes/tools/theme-inspector> and <https://shopify.dev/docs/api/shopify-cli/theme> — Theme Inspector, `theme check`, `theme profile`
+- <https://www.npmjs.com/package/web-vitals> — `onCLS` / `onINP` / `onLCP` (the `get*` functions no longer exist)
+- Not re-checked in this pass: the JavaScript, CSS, font and third-party script sections

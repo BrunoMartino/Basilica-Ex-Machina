@@ -18,6 +18,10 @@ theme/
 │   ├── logo.png               {# Images #}
 │   └── fonts/                 {# Custom fonts #}
 │
+├── blocks/                     {# Theme blocks (reusable across sections) #}
+│   ├── text.liquid
+│   └── group.liquid
+│
 ├── config/                     {# Configuration #}
 │   ├── settings_schema.json   {# Theme settings UI #}
 │   └── settings_data.json     {# Default values #}
@@ -57,7 +61,7 @@ theme/
         └── register.liquid
 ```
 
-**Horizon theme:** Shopify's newest reference theme (2025) - uses container queries, View Transitions API, and CSS custom properties. Replaces Dawn as the recommended starting point for new themes.
+**Starting point:** Shopify recommends the Skeleton theme (<https://github.com/Shopify/skeleton-theme>) for a new theme project: `shopify theme init` copies it when no Git repository is given. Horizon is Shopify's flagship first-party theme and showcases theme blocks, but themes based on, derived from, or incorporating Horizon are not eligible for the Shopify Theme Store.
 
 ### 2. JSON Templates (Online Store 2.0)
 
@@ -135,11 +139,11 @@ Sections are reusable content blocks with schema configuration:
 ```liquid
 <div class="hero" style="background-color: {{ section.settings.background_color }}">
   {% if section.settings.image %}
-    <img
-      src="{{ section.settings.image | img_url: '1920x' }}"
-      alt="{{ section.settings.heading }}"
-      loading="lazy"
-    >
+    {{
+      section.settings.image
+      | image_url: width: 1920
+      | image_tag: alt: section.settings.heading, loading: 'eager', fetchpriority: 'high', sizes: '100vw'
+    }}
   {% endif %}
 
   <div class="hero__content">
@@ -371,6 +375,79 @@ Sections can contain dynamic blocks for flexible layouts:
 {% endschema %}
 ```
 
+### Theme Blocks
+
+Theme blocks are defined at the theme level, as Liquid files in the `blocks/` directory. Unlike section-defined blocks, they can be reused across sections and nested inside other theme blocks. A section either defines its blocks locally or opts in to theme blocks; it cannot do both.
+
+**blocks/text.liquid:**
+```liquid
+<div class="text-block" {{ block.shopify_attributes }}>
+  {{ block.settings.text }}
+</div>
+
+{% schema %}
+{
+  "name": "Text",
+  "tag": null,
+  "settings": [
+    {
+      "type": "richtext",
+      "id": "text",
+      "label": "Text"
+    }
+  ],
+  "presets": [
+    { "name": "Text" }
+  ]
+}
+{% endschema %}
+```
+
+**blocks/group.liquid (nests other blocks):**
+```liquid
+<div class="group" {{ block.shopify_attributes }}>
+  {% content_for 'blocks' %}
+</div>
+
+{% schema %}
+{
+  "name": "Group",
+  "tag": null,
+  "blocks": [{ "type": "@theme" }, { "type": "@app" }],
+  "presets": [
+    {
+      "name": "Column",
+      "blocks": [
+        { "type": "text" }
+      ]
+    }
+  ]
+}
+{% endschema %}
+```
+
+**sections/custom-section.liquid (accepts theme blocks):**
+```liquid
+<div class="custom-section">
+  {% content_for 'blocks' %}
+</div>
+
+{% schema %}
+{
+  "name": "Custom section",
+  "blocks": [{ "type": "@theme" }, { "type": "@app" }],
+  "presets": [
+    { "name": "Custom section" }
+  ]
+}
+{% endschema %}
+```
+
+- `{% content_for 'blocks' %}` renders the blocks; `"@theme"` accepts every theme block and `"@app"` accepts app blocks. Restrict the accepted blocks with block targeting.
+- A theme block needs at least one preset to appear in the theme editor's block picker.
+- A theme block reads its own `block` object, the `section` that rendered it and global objects. It cannot read variables created outside the block and cannot be passed variables the way a snippet can.
+- With `"tag": null` the block renders without a wrapper, so tag its single top-level element with `{{ block.shopify_attributes }}` yourself.
+
 ### 5. Snippets
 
 Reusable template partials:
@@ -384,11 +461,11 @@ Reusable template partials:
 <div class="product-card">
   <a href="{{ product.url }}">
     {% if product.featured_image %}
-      <img
-        src="{{ product.featured_image | img_url: '400x400' }}"
-        alt="{{ product.featured_image.alt | escape }}"
-        loading="lazy"
-      >
+      {{
+        product.featured_image
+        | image_url: width: 400
+        | image_tag: loading: 'lazy'
+      }}
     {% else %}
       {{ 'product-1' | placeholder_svg_tag: 'placeholder' }}
     {% endif %}
@@ -602,9 +679,10 @@ Master template wrappers:
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
 
+  {%- assign meta_tags = current_tags | join: ', ' -%}
   <title>
     {{ page_title }}
-    {%- if current_tags %} &ndash; {{ 'general.meta.tags' | t: tags: current_tags.join(', ') }}{% endif -%}
+    {%- if current_tags %} &ndash; {{ 'general.meta.tags' | t: tags: meta_tags }}{% endif -%}
     {%- if current_page != 1 %} &ndash; {{ 'general.meta.page' | t: page: current_page }}{% endif -%}
     {%- unless page_title contains shop.name %} &ndash; {{ shop.name }}{% endunless -%}
   </title>
@@ -628,7 +706,7 @@ Master template wrappers:
 
 ## Settings Schema Input Types
 
-All 28+ input types for theme customisation in `settings_schema.json` and section schemas.
+Input setting types for theme customisation in `settings_schema.json`, section schemas and block schemas. Full list (including `color_scheme`, `collection_list`, `product_list`, `metaobject`, `text_alignment`): <https://shopify.dev/docs/storefronts/themes/architecture/settings/input-settings>.
 
 ### Text Inputs
 
@@ -748,19 +826,6 @@ Toggle checkbox:
 }
 ```
 
-#### boolean
-
-Boolean setting (same as checkbox):
-
-```json
-{
-  "type": "boolean",
-  "id": "enable_feature",
-  "label": "Enable Feature",
-  "default": false
-}
-```
-
 ### Selection Inputs
 
 #### select
@@ -863,7 +928,7 @@ Access in Liquid:
 
 ```liquid
 {% if settings.logo %}
-  <img src="{{ settings.logo | img_url: '300x' }}" alt="{{ shop.name }}">
+  {{ settings.logo | image_url: width: 300 | image_tag: alt: shop.name }}
 {% endif %}
 
 {{ settings.logo.width }}
@@ -872,17 +937,15 @@ Access in Liquid:
 {{ settings.logo.src }}
 ```
 
-#### media
+#### video
 
-Image or video picker:
+Shopify-hosted video picker:
 
 ```json
 {
-  "type": "media",
-  "id": "hero_media",
-  "label": "Hero Media",
-  "accept": ["image", "video"],
-  "info": "Upload image or video"
+  "type": "video",
+  "id": "hero_video",
+  "label": "Hero Video"
 }
 ```
 
@@ -1099,27 +1162,6 @@ URL input field:
 }
 ```
 
-### Date & Time Inputs
-
-#### date
-
-Date picker:
-
-```json
-{
-  "type": "date",
-  "id": "sale_end_date",
-  "label": "Sale End Date",
-  "info": "When the sale ends"
-}
-```
-
-Access in Liquid:
-
-```liquid
-{{ settings.sale_end_date | date: '%B %d, %Y' }}
-```
-
 ### Organisation Elements
 
 #### header
@@ -1197,3 +1239,12 @@ Inline rich text (no `<p>` wrapper):
 17. **Test in theme customiser** to ensure good UX
 18. **Document dependencies** between settings
 19. **Consider mobile experience** when choosing input types
+
+## Sources (verified 2026-12)
+
+- <https://shopify.dev/docs/storefronts/themes/architecture> — directory structure, including `blocks/`
+- <https://shopify.dev/docs/storefronts/themes/architecture/blocks/theme-blocks/quick-start> and `/theme-blocks/schema` — theme blocks, `content_for 'blocks'`, `@theme` / `@app`, presets, `tag`
+- <https://shopify.dev/docs/api/shopify-cli/theme/theme-init> and <https://github.com/Shopify/horizon> — Skeleton as the starting point, Horizon and the Theme Store
+- <https://shopify.dev/docs/storefronts/themes/architecture/settings/input-settings> — valid input setting types
+- <https://shopify.dev/docs/api/liquid/filters/image_url> and `/image_tag` — image filters (replacing the deprecated `img_url`)
+- Not re-checked in this pass: section schema details other than blocks, `.css.liquid` / `.js.liquid` assets, the `checkout.liquid` layout entry, the remaining setting examples

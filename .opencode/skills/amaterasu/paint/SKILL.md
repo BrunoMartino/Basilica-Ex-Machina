@@ -40,6 +40,8 @@ Brainstorm → theses → design system → implement → audit. Not a quick bea
 11. Web: `web-styling`, framework breakpoints, `max-width: 1920px` centered.
 12. Web: design brief (colors/fonts) after SCAN.
 
+Brush of Pittore: when this skill is invoked by a brush with theses the user already validated with Pittore, the interactive gates (brainstorm, design brief, preview gate, thesis and design-system validation) are already satisfied — the brush asks nothing and implements from them and from `MASTER.md`.
+
 ## Module base
 
 Read `.opencode/skills/amaterasu/_jutsu/<name>/SKILL.md`

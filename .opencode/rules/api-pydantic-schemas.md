@@ -1,6 +1,8 @@
 # Pydantic API Contracts
 
-For every API endpoint, define explicit Pydantic models for:
+Applies only to Python APIs (FastAPI, Django, Flask and the like). APIs in other languages follow their own stack's contract conventions; never add Pydantic or Python to a non-Python target.
+
+For every Python API endpoint, define explicit Pydantic models for:
 - request payloads (body/query/path when applicable)
 - response payloads (success and error shapes)
 

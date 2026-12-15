@@ -74,7 +74,8 @@ echo "==> Indexing Picostrap hooks (add_action, add_filter, apply_filters)..."
   echo "# Picostrap 5 hooks index — generated $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "# Source: https://github.com/livecanvas-team/picostrap5"
   echo
-  rg -n "(add_action|add_filter|apply_filters|do_action|function lc_|function picostrap_)" \
+  # --no-ignore: the cache is git-ignored (reference/cache/.gitignore), which ripgrep would honour.
+  rg -n --no-ignore "(add_action|add_filter|apply_filters|do_action|function lc_|function picostrap_)" \
     "$PICOSTRAP_DIR" --glob '*.php' 2>/dev/null || true
 } > "$HOOKS_INDEX"
 

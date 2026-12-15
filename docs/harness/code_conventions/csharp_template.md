@@ -250,15 +250,15 @@ The gate is `babylon-gardens`; every stage must be green before a push. .NET too
 | Format | `dotnet format --verify-no-changes` |
 | Static analysis | `dotnet build -warnaserror` with .NET analyzers (`AnalysisLevel=latest-recommended`) |
 | Security | `dotnet list package --vulnerable --include-transitive`, plus Gitleaks (secrets) and Semgrep (cross-language) |
-| Dead code | analyzers `IDE0005`, `IDE0051`, `IDE0052`, `IDE0060` enforced on build |
+| Dead code | analyzers `IDE0051`, `IDE0052`, `IDE0060` enforced on build by the gate. `IDE0005` (unused `using`) is not forced: it counts only when the project generates its XML documentation file |
 | Cyclomatic complexity | analyzer `CA1502` |
-| Cognitive complexity | analyzer `S3776` (`SonarAnalyzer.CSharp`, build-time only, no server) |
+| Cognitive complexity | not covered by the gate. Analyzer `S3776` counts only when the project itself references `SonarAnalyzer.CSharp` (build-time only, no server), with Sonar's own threshold, not `cognitive_max` |
 | Duplication | `jscpd` |
 | Tests | `dotnet test` (or `test_commands` in `quality-baseline.json`) |
 
-Thresholds (copied into `quality-baseline.json` by SETUP; the harness wins over the skill defaults):
+Thresholds (the harness wins over the skill defaults). SETUP never reads `docs/harness/`: it writes `quality-baseline.json` with the skill defaults when the file does not exist, and never overwrites it. Values that differ from those defaults are copied from this document into `quality-baseline.json` by the user, or by Ingegnere with the user's approval, and SETUP is re-run with `--force` so the tool configs follow:
 
-- Cyclomatic complexity ≤ 10 per method; cognitive complexity ≤ 15 per method.
+- Cyclomatic complexity ≤ 10 per method; cognitive complexity ≤ 15 per method (a convention for C#: the gate does not measure it, see the table).
 - Duplication ≤ 3% of the codebase.
 - Any vulnerable package or Semgrep finding of severity medium or higher fails; any Gitleaks finding fails.
 

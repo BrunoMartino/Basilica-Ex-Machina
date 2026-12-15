@@ -4,11 +4,11 @@ Invocation patterns, permission prompts, and sample output. Source repo: [BrunoM
 
 Paths follow the **resolved host**. The runtime wins over the folder this skill was read from.
 
-| Host | Skills | Rules |
-|------|--------|-------|
-| OpenCode | `.opencode/skills/<name>/` | `.opencode/rules/*.md` |
-| Claude Code | `.claude/skills/<name>/` | `.claude/rules/*.md` |
-| Cursor | `.cursor/skills/<name>/` | `.cursor/rules/*.mdc` |
+| Host | Skills | Rules | Agents |
+|------|--------|-------|--------|
+| OpenCode | `.opencode/skills/<name>/` | `.opencode/rules/*.md` | `.opencode/agents/*.md` |
+| Claude Code | `.claude/skills/<name>/` | `.claude/rules/*.md` | `.claude/agents/*.md` |
+| Cursor | `.cursor/skills/<name>/` | `.cursor/rules/*.mdc` | `.cursor/agents/*.md` |
 
 ---
 
@@ -46,8 +46,13 @@ Agent:
 2. Resolve: `.opencode/skills/tester/`, `.opencode/skills/code-commenter/`, `.opencode/rules/all-for-harness.md`
 3. Check for existing paths → permission if conflicts
 4. Fetch and write — **no full catalog**
+5. Register the rule: add `.opencode/rules/all-for-harness.md` to `instructions` in `.opencode/opencode.jsonc` (always-on in the kit; skipped when the entry is already there)
 
-The same request in Cursor resolves `.cursor/skills/…` and `.cursor/rules/all-for-harness.mdc`. In Claude Code it resolves `.claude/skills/…` and `.claude/rules/all-for-harness.md`.
+The same request in Cursor resolves `.cursor/skills/…` and `.cursor/rules/all-for-harness.mdc`. In Claude Code it resolves `.claude/skills/…` and `.claude/rules/all-for-harness.md`. Neither needs a registration step.
+
+User (OpenCode): **"Install the scultore agent."** → `.opencode/agents/scultore.md` plus its sub-agent `.opencode/agents/cinzel.md`. In Claude Code or Cursor: `.claude/agents/scultore.md` / `.cursor/agents/scultore.md` only.
+
+User (OpenCode): **"Install the nest-conventions rule."** → `.opencode/rules/nest-conventions.md`, then its on-demand bullet (path + condition) copied from the remote `AGENTS.md` into the project's `AGENTS.md`.
 
 ---
 
@@ -72,13 +77,19 @@ Host: OpenCode
 - `less-talk.md`
 - `dont-write-env.md`
 
+### Agents
+- `scultore.md` (+ `cinzel.md`)
+- `ingegnere.md` (+ `squadra.md`)
+- …
+
 ### Harness templates
 - `architeture_rules_template.md`
-- `code_conventions/*_template.md`
+- `code_conventions/go_template.md`
 - …
 
 ### Other
-- `especs/testsReadme.md`
+- `AGENTS.md`
+- `.opencode/opencode.jsonc`
 ```
 
 Then ask: **Which items should I install?** (multi-select or bundle OK)
@@ -110,8 +121,9 @@ gh api repos/BrunoMartino/Basilica-Ex-Machina/contents/.opencode/skills/tester \
 |-----------|-----------------------------|
 | `all skills` | Every folder under `<root>/skills/` |
 | `all rules` | Every rule file under `<root>/rules/` (`.md`, or `.mdc` on Cursor) |
-| `harness templates` | `docs/harness/*_template.md` |
-| `full kit` | All skills + rules for that host + harness templates + `especs/testsReadme.md` |
+| `all agents` | Every file under `<root>/agents/` |
+| `harness templates` | `docs/harness/*_template.md` + `docs/harness/code_conventions/*_template.md` |
+| `full kit` | All skills + rules + agents for that host + harness templates; on OpenCode also `AGENTS.md` and `.opencode/opencode.jsonc` (same skip / overwrite / abort question when they exist) |
 
 `<root>` is `.opencode`, `.claude`, or `.cursor`.
 
@@ -127,6 +139,9 @@ gh api repos/BrunoMartino/Basilica-Ex-Machina/contents/.opencode/skills/tester \
 - `tester` → `.opencode/skills/tester/` (SKILL.md, examples.md)
 - `code-commenter` → `.opencode/skills/code-commenter/`
 - `all-for-harness.md` → `.opencode/rules/all-for-harness.md`
+
+**Registered**
+- `.opencode/rules/all-for-harness.md` → `instructions` in `.opencode/opencode.jsonc`
 
 **Skipped**
 - `less-talk.md` (already present; user chose skip)

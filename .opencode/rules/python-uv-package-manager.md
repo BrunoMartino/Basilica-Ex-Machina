@@ -1,6 +1,8 @@
 # Python Uses UV
 
-For this project, always use `uv` for Python package and environment management.
+Applies only when the target has Python of its own (`pyproject.toml`, `uv.lock`, `requirements*.txt` or `*.py` outside the kit folders `.claude/`, `.cursor/`, `.opencode/`). In a repo without Python this rule is inert: it never justifies adding Python, `uv` or Python tooling to it.
+
+In a Python target, always use `uv` for Python package and environment management.
 
 ## Required
 

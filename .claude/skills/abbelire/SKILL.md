@@ -2,7 +2,8 @@
 name: abbelire
 description: >-
   House style for report and software-documentation artifacts: one self-contained
-  HTML page with fixed tokens, type, skeleton and delivery; widgets vary with the
+  HTML page (its only network dependency is the web fonts, with system fonts as
+  fallback) with fixed tokens, type, skeleton and delivery; widgets vary with the
   content. Frozen MASTER.md on top of amaterasu-paint. Use whenever Pittore or the
   developer asks for an HTML report, flow or architecture explainer, audit summary
   or documentation artifact, or invokes /abbelire. Not for product UI (amaterasu
@@ -84,7 +85,7 @@ No widget fits: build it on `.frame` in one `<style>` at the top of the body, wi
 - Number only what is truly ordered (steps). Sections are not numbered.
 - Prefer a diagram or table to paragraphs; one idea per widget.
 - SVG: `viewBox`, `width="100%"`, `style="min-width:620px"`, `role="img"`, `aria-label`; text 10–13.5px; colour by class only.
-- JS: one inline vanilla IIFE, data as constants, escape before `innerHTML`. No libraries, network or storage.
+- JS: one inline vanilla IIFE, data as constants, escape before `innerHTML`. No libraries, network or storage. The page's single network dependency is the web fonts the build links (Google Fonts); the stylesheet falls back to system fonts when they do not load.
 - Changing a token or base class needs an explicit user request and happens in `assets/abbelire.css`, never per report.
 
 ## Build and deliver
@@ -98,7 +99,7 @@ sh .claude/skills/abbelire/scripts/build.sh --title "<h1 text>" --body <scratch>
 
    The output folder is always `especs/asBuilt/`, spelled in the folder-naming case of `docs/harness/code_conventions.md` (`as_built` under snake_case, `asBuilt` under camelCase); no convention documented → `asBuilt`. Never a folder named after the skill.
 
-   `--js <file>` inlines a script file after the body (for skills that ship a viewer). The script injects head, fonts and stylesheet, and fails on raw colours, foreign fonts, shadows, gradients, external assets or a broken skeleton. Fix the body; never edit the script or stylesheet to pass.
+   `--js <file>` inlines a script file after the body (for skills that ship a viewer). The script injects head, fonts and stylesheet, and fails on raw colours, foreign fonts, shadows, gradients, external assets, a broken skeleton or a hero `dl` with more than 6 pairs. The style lock reads real styling only — `<style>` blocks, `style=` and SVG presentation attributes, the content of inline `<script>` elements, asset tags — never visible text, the content of `code`/`pre`, nor a data block (a `<script>` whose `type` is not JavaScript, e.g. `application/json`: data, not styling). Fix the body; never edit the script or stylesheet to pass.
 3. Publish the built file as an artifact when the host offers an artifact tool (its page rules win on mechanics); otherwise the file is the delivery.
 4. Audit: light and dark; one column at 860px; every control reachable by keyboard with visible focus; reduced motion; no horizontal page scroll (wide SVG scrolls inside `.scroll-x`).
 5. Report plainly: path or link, sections, open `TBD`s.

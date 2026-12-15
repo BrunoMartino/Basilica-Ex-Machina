@@ -31,6 +31,8 @@ Creative coding. Make UI alive. Match scope + stack.
 10. Web: load `web-styling`. Screens use framework breakpoints. Site wrapper `max-width: 1920px` centered.
 11. Web: after SCAN, run design brief (colors + fonts) before thesis.
 
+Brush of Pittore: when this skill is invoked by a brush with a thesis the user already validated with Pittore, the interactive gates (design brief, discover, preview gate, thesis validation) are already satisfied — the brush asks nothing and implements from that thesis.
+
 ## Module base
 
 Load modules with Read tool:
@@ -64,7 +66,7 @@ Preview is throwaway. Never port preview into prod. Never install deps for previ
 grep -E '"(gsap|motion|framer-motion|three|@react-three/fiber|animejs|lenis|bootstrap|tailwindcss|react|vue|svelte|next|nuxt|astro)"' package.json 2>/dev/null
 # Compose / CMP / SwiftUI
 ls build.gradle* settings.gradle* *.xcodeproj Package.swift 2>/dev/null
-grep -rE 'androidx\.compose|org\.jetbrains\.compose|import SwiftUI' --include='*.{kt,kts,swift}' . 2>/dev/null | head -5
+grep -rE 'androidx\.compose|org\.jetbrains\.compose|import SwiftUI' --include='*.kt' --include='*.kts' --include='*.swift' . 2>/dev/null | head -5
 ```
 
 Map: anim lib, framework, CSS (tailwind | bootstrap | other), mobile/desktop context, native stacks.
@@ -135,7 +137,7 @@ Evidence checks (grep / compute / file:line) — never tick without evidence:
 
 Handoff UNVERIFIED: DevTools 60fps, breakpoints 375/768/1024/1440/1920, OS reduce-motion, native profilers.
 
-Optional: `go -C .opencode/skills/amaterasu/_jutsu/ui-ux-pro-max/cli run . audit [root]`
+Optional, from the project root: `go -C .opencode/skills/amaterasu/_jutsu/ui-ux-pro-max/cli run . audit "$PWD"` (the root is an absolute path: `go -C` runs inside the CLI folder, where `.` is the CLI itself)
 
 ## Decision tree
 

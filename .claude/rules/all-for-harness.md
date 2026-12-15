@@ -27,6 +27,7 @@ Esta rule é instalada junto com os documentos `docs/harness/` (criados pela ski
 | Código | código, banco, backend, front, workers, APIs, testes | IA | `docs/harness/` + `especs/` |
 
 - A IA nunca escreve documentação gerada/inferida em `docs/`; vai sempre para `especs/`.
+- **Única exceção (brownfield)**: a skill `legacy-explainer`, quando invocada pelo usuário, é a única autorizada a escrever harness docs inferidos em `docs/harness/` — `architecture_rules.md`, `code_conventions.md`, `domain_invariantes.md`, `operational_constraints.md` e `features/feature-{name}.md` (as 4 respostas continuam a ser só do usuário). Os `*_template.md` são apenas guia de escrita e formato: nunca são alterados.
 - Agentes e modelos implementam a partir de `docs/harness/` + `especs/`. Só consultam o resto de `docs/` quando a espec não fornecer informação suficiente ou quando o usuário pedir explicitamente.
 
 ## Workflow (docs → especs → código → graphify)

@@ -1,101 +1,101 @@
 # CONTEXT.md — NestJS AI-First Architecture
 
-Spec canónica. Nest continua a ser Nest. Import First é legibilidade do Dependency Graph, **não** substituição do DI.
+Canonical spec. Nest stays Nest. Import First is about the readability of the Dependency Graph, **not** a replacement for DI.
 
-> **O Nest continua responsável pela composição e pelo lifecycle. O código-fonte continua responsável por declarar explicitamente a arquitetura.**
+> **Nest remains responsible for composition and lifecycle. The source code remains responsible for declaring the architecture explicitly.**
 
-> **NestJS com Explicit Dependency Architecture.**
+> **NestJS with Explicit Dependency Architecture.**
 
-## 1. Objetivo
+## 1. Goal
 
-Tornar o Dependency Graph navegável no código: sem descobrir providers por módulos distantes, tokens espalhados, factories mentais, ou carregar a app inteira para perceber uma feature.
+Make the Dependency Graph navigable in the code: no discovering providers through distant modules, scattered tokens or mental factories, and no loading the whole app to understand one feature.
 
 ## 2. Explicit Architecture, Automatic Runtime
 
-DI permanece (`constructor(private readonly repo: UserRepository)`). Dependency **discovery** deve tender a zero.
+DI stays (`constructor(private readonly repo: UserRepository)`). Dependency **discovery** must tend to zero.
 
 ```text
 imports → constructor dependencies → module providers → Nest container → runtime
 ```
 
-## 3. Não modificar o NestJS
+## 3. Do not modify NestJS
 
-Não fork, não container próprio, não alterar DI, module resolution, reflection, lifecycle, decorators, request scopes. Adaptação só via convenções, pastas, imports explícitos, módulos locais, lint, análise estática, grafo **derivado**.
+No fork, no container of your own, no changes to DI, module resolution, reflection, lifecycle, decorators or request scopes. Adaptation only through conventions, folders, explicit imports, local modules, lint, static analysis and a **derived** graph.
 
 ## 4–5. Import First + constructor injection
 
-Dependências visíveis por `import` + constructor. Evitar string tokens, módulos globais, factories opacas, service locator, `ModuleRef.get()` / `ModuleRef.resolve()` como DI normal.
+Dependencies are visible through `import` + constructor. Avoid string tokens, global modules, opaque factories, service locator, and `ModuleRef.get()` / `ModuleRef.resolve()` as normal DI.
 
-## 6–7. Concrete Provider First; tokens são exceção
+## 6–7. Concrete Provider First; tokens are the exception
 
-Registar a classe. **Não introduza um token quando a classe resolve.** Token (`Symbol`) só para múltiplas implementações, ports/adapters, config, plugins, externos — **local** à feature (`billing/payment.tokens.ts`), nunca `src/infrastructure/tokens/everything.tokens.ts`.
+Register the class. **Do not introduce a token when the class does the job.** A token (`Symbol`) only for multiple implementations, ports/adapters, config, plugins or externals — **local** to the feature (`billing/payment.tokens.ts`), never `src/infrastructure/tokens/everything.tokens.ts`.
 
-## 8–11. Modules, locality, globais, barrels
+## 8–11. Modules, locality, globals, barrels
 
-Module = composition boundary. Feature folder compreensível sozinha. `@Global()` só com justificação. Barrels não podem esconder dezenas de exports; preferir `from '@/users/user.service'`.
+Module = composition boundary. A feature folder is understandable on its own. `@Global()` only with a justification. Barrels must not hide dozens of exports; prefer `from '@/users/user.service'`.
 
-## 12–13. Dynamic modules e factories
+## 12–13. Dynamic modules and factories
 
-`ConfigModule.forRoot()` ok. Não usar `forFeature` para esconder providers estáticos. Factories curtas (uma decisão de composição), nunca mini-containers.
+`ConfigModule.forRoot()` is fine. Do not use `forFeature` to hide static providers. Factories are short (one composition decision), never mini-containers.
 
-## 14–15. Composition root e direção
+## 14–15. Composition root and direction
 
 ```text
 AppModule → Feature Module → Application Service → Domain/Port → Infrastructure Adapter
 ```
 
-Proibido: Repository → Controller, Infrastructure → Feature Controller.
+Forbidden: Repository → Controller, Infrastructure → Feature Controller.
 
 ## 16–18. Feature-first
 
-`src/<feature>/` + `app.module.ts` como root. **Proibido** `src/controllers|services|repositories|entities|modules` como layout primário.
+`src/<feature>/` + `app.module.ts` as the root. **Forbidden**: `src/controllers|services|repositories|entities|modules` as the primary layout.
 
-Feature simples: ficheiros planos no folder. Feature complexa **pode** ter `application/`, `domain/`, `infrastructure/`, `presentation/` — não dividir à força. Isso **não** é DDD/Clean global.
+Simple feature: flat files in the folder. A complex feature **may** have `application/`, `domain/`, `infrastructure/`, `presentation/` — do not force the split. That is **not** global DDD/Clean.
 
-`exports` = API pública. Não aceder a internals de outra feature.
+`exports` = public API. Do not reach into another feature's internals.
 
-## 19–20. Sem service locator / resolução escondida
+## 19–20. No service locator / hidden resolution
 
-`moduleRef.get`, `container.resolve`, `registry.get` são excepção justificada, não o caminho normal.
+`moduleRef.get`, `container.resolve`, `registry.get` are a justified exception, not the normal path.
 
-## 21–25. Grafo derivado + progressive disclosure
+## 21–25. Derived graph + progressive disclosure
 
-Fonte da verdade: código. IR: `graphify-out/graph.json` + `GRAPH_REPORT.md` (equivalente a `architecture.graph.json`). Não manter `ARCHITECTURE.md` manual que duplica o código.
+Source of truth: the code. IR: `graphify-out/graph.json` + `GRAPH_REPORT.md` (the equivalent of `architecture.graph.json`). Do not keep a hand-written `ARCHITECTURE.md` that duplicates the code.
 
-Contexto por níveis: grafo → folder da feature → deps diretas → implementação. Formato denso (árvore de deps, exports, deps externas). Sem narrativa.
+Context by levels: graph → feature folder → direct deps → implementation. Dense format (dependency tree, exports, external deps). No narrative.
 
-## 26–28. Imports são metadata; decorators ficam
+## 26–28. Imports are metadata; decorators stay
 
-Decorators Nest (`@Module`, `@Injectable`, `@Controller`, guards, interceptors) permanecem. Proibido `@AutoInjectEverything()` / `@Feature({ database, cache, messaging })` que esconde providers.
+Nest decorators (`@Module`, `@Injectable`, `@Controller`, guards, interceptors) stay. Forbidden: `@AutoInjectEverything()` / `@Feature({ database, cache, messaging })` that hides providers.
 
 ## 29–31. Shared, infra, ports
 
-Módulos especializados (`DatabaseModule`, `CacheModule`), não `CommonModule` god-object. Infra encapsulada. Interfaces só em boundaries reais — sem `IUserService` / `IWhatever` por cerimónia.
+Specialized modules (`DatabaseModule`, `CacheModule`), not a god-object `CommonModule`. Infra is encapsulated. Interfaces only at real boundaries — no `IUserService` / `IWhatever` for ceremony.
 
-## 32–34. Testes e DI
+## 32–34. Tests and DI
 
-Unit: `new UserService(mockRepo)`. Integração: `Test.createTestingModule({ imports: [UsersModule] })`. E2E: app Nest. **Não** substituir DI por `new Service()` na aplicação. TestingModule não se abandona.
+Unit: `new UserService(mockRepo)`. Integration: `Test.createTestingModule({ imports: [UsersModule] })`. E2E: the Nest app. Do **not** replace DI with `new Service()` in the application. TestingModule is never abandoned.
 
-## 35. Checklist de provider
+## 35. Provider checklist
 
-Injetável? Dep visível no constructor? No module da feature? Export necessário? Token necessário? Import direto possível? Um agente acha a origem em 1–2 ficheiros? Se não → simplificar.
+Injectable? Dependency visible in the constructor? In the feature's module? Export needed? Token needed? Direct import possible? Can an agent find the origin in 1–2 files? If not → simplify.
 
-## 36. Métricas (objectivo)
+## 36. Metrics (target)
 
-| Métrica | Alvo |
-|---------|------|
-| Dependency Discovery Depth | ≈ 1–2 ficheiros |
-| Hidden / Global / Dynamic Resolution Rate | ≈ 0% (excepto infra justificada) |
-| Feature Context Size | pequeno e previsível |
+| Metric | Target |
+|--------|--------|
+| Dependency Discovery Depth | ≈ 1–2 files |
+| Hidden / Global / Dynamic Resolution Rate | ≈ 0% (except justified infra) |
+| Feature Context Size | small and predictable |
 
-## 37–38. AI-Friendly + regra de ouro
+## 37–38. AI-Friendly + golden rule
 
-Agente localiza feature, entrypoint, deps, deps externas, boundaries e altera comportamento **sem** carregar a app. Entre duas soluções equivalentes, preferir a que o grafo se lê em imports + constructors + `@Module`. Otimizar para menos inferência/navegação/contexto, mais localidade — não para menos linhas.
+An agent locates the feature, entrypoint, deps, external deps and boundaries, and changes behavior **without** loading the app. Between two equivalent solutions, prefer the one whose graph reads from imports + constructors + `@Module`. Optimize for less inference/navigation/context and more locality — not for fewer lines.
 
-## 39. Não fazer
+## 39. Do not
 
-Remover DI; container paralelo; decorators mágicos para IA; `new` em todo o lado; eliminar Modules/decorators; duplicar o grafo à mão; docs arquiteturais que divergem do código.
+Remove DI; build a parallel container; add magic decorators for AI; use `new` everywhere; eliminate Modules/decorators; duplicate the graph by hand; write architecture docs that diverge from the code.
 
 ## 40–41. Target
 
-Nest runtime (DI, lifecycle, modules, HTTP) + arquitetura explícita (imports, constructors, módulos locais) + grafo estático (Graphify) + contexto progressivo = **AI-First NestJS**.
+Nest runtime (DI, lifecycle, modules, HTTP) + explicit architecture (imports, constructors, local modules) + static graph (Graphify) + progressive context = **AI-First NestJS**.

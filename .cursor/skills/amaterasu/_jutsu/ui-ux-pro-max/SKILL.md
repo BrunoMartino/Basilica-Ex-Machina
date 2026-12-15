@@ -21,7 +21,7 @@ New UI, palette/type choice, landing/dashboard, a11y review, after paint visual 
 3. Perf — WebP/srcset, reduced-motion, no CLS
 4. Layout — viewport meta, no horizontal scroll, z-scale
 5. Type/color — LH 1.5–1.75, ~65–75ch, pairing
-6. Motion — 150–300ms micro; transform/opacity
+6. Motion — micro timing per `motion-principles` (Timing table); transform/opacity
 7. Style match product; no emoji-as-icons
 8. Charts — type fit data; table fallback
 
@@ -37,7 +37,8 @@ go -C .cursor/skills/amaterasu/_jutsu/ui-ux-pro-max/cli run . search "<query>" -
 
 go -C .cursor/skills/amaterasu/_jutsu/ui-ux-pro-max/cli run . design-system "<product> <industry> <mood>"
 
-go -C .cursor/skills/amaterasu/_jutsu/ui-ux-pro-max/cli run . audit .
+# audit takes the project root as an absolute path: `go -C` runs inside the CLI folder, where `.` is the CLI itself
+go -C .cursor/skills/amaterasu/_jutsu/ui-ux-pro-max/cli run . audit "$PWD"
 
 # Optional build once (binary next to data/)
 go -C .cursor/skills/amaterasu/_jutsu/ui-ux-pro-max/cli build -o ../amaterasu-ui .

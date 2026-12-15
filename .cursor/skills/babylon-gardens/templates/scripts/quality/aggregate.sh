@@ -13,6 +13,7 @@ SCOPE="[]"
 CYCLOMATIC_MAX=10
 COGNITIVE_MAX=15
 DUPLICATION_MAX=3
+SECURITY_FAIL="medium"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -21,18 +22,22 @@ while [[ $# -gt 0 ]]; do
     --cyclomatic-max) CYCLOMATIC_MAX="$2"; shift 2 ;;
     --cognitive-max) COGNITIVE_MAX="$2"; shift 2 ;;
     --duplication-max) DUPLICATION_MAX="$2"; shift 2 ;;
-    *) echo "usage: aggregate.sh [--stages a,b] [--scope JSON] [--cyclomatic-max N] [--cognitive-max N] [--duplication-max N]" >&2; exit 2 ;;
+    --security-severity) SECURITY_FAIL="$2"; shift 2 ;;
+    *) echo "usage: aggregate.sh [--stages a,b] [--scope JSON] [--cyclomatic-max N] [--cognitive-max N] [--duplication-max N] [--security-severity low|medium|high]" >&2; exit 2 ;;
   esac
 done
 
 TMP="$(mktemp)"
 trap 'rm -f "$TMP"' EXIT
 
-# Tool -> stage (tools whose rules span stages are routed per rule below).
+# Tool -> stage. Tools whose rules span stages are routed per rule (below, or in run.sh); they list every stage
+# they serve, so a run that failed without a report is a tool-error in each of them.
 STAGE_OF='{
-  "gofmt":"format","ruff-format":"format","biome-format":"format","php-cs-fixer":"format",
-  "staticcheck":"static","ruff-check":"static","mypy":"static","biome-lint":"static","phan":"static","phpstan":"static",
+  "gofmt":"format","ruff-format":"format","biome-format":"format","php-cs-fixer":"format","dotnet-format":"format",
+  "staticcheck":"static","ruff-check":"static","mypy":"static","biome-lint":"static","phan":"static",
+  "phpstan":["static","deadcode","complexity"],"dotnet-build":["static","deadcode","complexity"],
   "gitleaks":"security","semgrep":"security","gosec":"security","bandit":"security","biome-security":"security",
+  "dotnet-vulnerable":"security",
   "deadcode":"deadcode","staticcheck-u1000":"deadcode","vulture":"deadcode","knip":"deadcode","phpmd-unused":"deadcode",
   "gocyclo":"complexity","gocognit":"complexity","radon":"complexity","complexipy":"complexity",
   "oxlint":"complexity","phpmd-complexity":"complexity",
@@ -44,7 +49,8 @@ valid_json() { [[ -s "$1" ]] && jq -e . "$1" >/dev/null 2>&1; }
 tool_error() {
   local p_tool="$1" p_msg="$2"
   jq -cn --arg tool "$p_tool" --argjson map "$STAGE_OF" --arg message "$p_msg" \
-    '{tool:$tool, stage:($map[$tool] // "tests"), rule:"tool-error", severity:"error", file:"", line:0, message:$message}' >> "$TMP"
+    '($map[$tool] // "tests") | if type == "array" then .[] else . end
+     | {tool:$tool, stage:., rule:"tool-error", severity:"error", file:"", line:0, message:$message}' >> "$TMP"
 }
 
 log_tail() { tail -n 10 "${OUT}/$1.log" 2>/dev/null | tr '\n' ' ' | cut -c1-1000; }
@@ -52,13 +58,26 @@ log_tail() { tail -n 10 "${OUT}/$1.log" 2>/dev/null | tr '\n' ' ' | cut -c1-1000
 shopt -s nullglob
 
 # SARIF: keep error/warning results (SARIF's default level is warning).
+# security_fail_severity: gosec and Bandit were already filtered by their own flag in run.sh; at "low" their
+# note-level results (Bandit's LOW) count too. Semgrep is filtered here, on the level of the result or else of
+# its rule: note = INFO/LOW, warning = WARNING/MEDIUM, error = ERROR/HIGH/CRITICAL.
 for p_file in "${OUT}"/*.sarif; do
   p_tool="$(basename "$p_file" .sarif)"
   valid_json "$p_file" || continue
-  jq -c --arg tool "$p_tool" --argjson map "$STAGE_OF" '
-    .runs[]? | (.tool.driver.name // $tool) as $drv | .results[]?
-    | select((.level // "warning") | IN("error", "warning"))
-    | {tool:$tool, stage:$map[$tool], rule:(.ruleId // $drv), severity:(.level // "warning"),
+  jq -c --arg tool "$p_tool" --argjson map "$STAGE_OF" --arg sev "$SECURITY_FAIL" '
+    .runs[]? | (.tool.driver.name // $tool) as $drv
+    | ((.tool.driver.rules // []) | map({key:(.id // ""), value:(.defaultConfiguration.level // "warning")}) | from_entries) as $rule_level
+    | .results[]?
+    | (if $tool == "semgrep" then (.level // $rule_level[.ruleId // ""] // "warning") else (.level // "warning") end) as $level
+    | select(
+        if $tool == "semgrep" then
+          $level == "error" or ($level == "warning" and $sev != "high") or ($level == "note" and $sev == "low")
+        elif ($tool | IN("gosec", "bandit")) then
+          ($level | IN("error", "warning")) or ($level == "note" and $sev == "low")
+        else
+          ($level | IN("error", "warning"))
+        end)
+    | {tool:$tool, stage:$map[$tool], rule:(.ruleId // $drv), severity:$level,
        file:(.locations[0].physicalLocation.artifactLocation.uri // ""),
        line:(.locations[0].physicalLocation.region.startLine // 0),
        message:(.message.text // .message.markdown // "")}' "$p_file" >> "$TMP"
@@ -82,17 +101,50 @@ if valid_json "${OUT}/php-cs-fixer.json"; then
     message:("file is not formatted" + ((.appliedFixers // []) | if length > 0 then ": " + join(", ") else "" end))}' "${OUT}/php-cs-fixer.json" >> "$TMP"
 fi
 
-# PHPStan: unused-code rules -> deadcode, cognitive complexity -> complexity.
+# dotnet format (--verify-no-changes report): one failure per file and diagnostic id.
+if valid_json "${OUT}/dotnet-format.json"; then
+  jq -c '.[]? | (.FilePath // .FileName // "") as $f
+    | (.FileChanges // []) | group_by(.DiagnosticId // "format")[]
+    | {tool:"dotnet-format", stage:"format", rule:(.[0].DiagnosticId // "format"), severity:"error", file:$f,
+       line:(.[0].LineNumber // 0),
+       message:((.[0].FormatDescription // "file is not formatted")
+                + (if length > 1 then " (+" + (length - 1 | tostring) + " more in this file)" else "" end))}
+  ' "${OUT}/dotnet-format.json" >> "$TMP"
+fi
+
+# dotnet list package --vulnerable: packages at or above security_fail_severity (an unknown severity fails),
+# plus every problem the command reports that is not a warning.
+if valid_json "${OUT}/dotnet-vulnerable.json"; then
+  jq -c --arg sev "$SECURITY_FAIL" '
+    def rank: ascii_downcase | if . == "low" then 1 elif . == "moderate" or . == "medium" then 2 elif . == "high" then 3 else 4 end;
+    ($sev | rank) as $min
+    | .[]?
+    | (.problems[]? | select(((.level // "error") | ascii_downcase) != "warning")
+        | {tool:"dotnet-vulnerable", stage:"security", rule:"tool-error", severity:"error", file:(.project // ""), line:0,
+           message:(.text // .message // tostring)}),
+      (.projects[]? | (.path // "") as $p | .frameworks[]? | (.topLevelPackages[]?, .transitivePackages[]?)
+        | . as $pkg | .vulnerabilities[]?
+        | select(((.severity // "unknown") | rank) >= $min)
+        | {tool:"dotnet-vulnerable", stage:"security", rule:"vulnerable-package", severity:"error", file:$p, line:0,
+           message:(($pkg.id // "package") + " " + ($pkg.resolvedVersion // "") + ": " + (.severity // "unknown")
+                    + " severity vulnerability " + (.advisoryurl // ""))})
+  ' "${OUT}/dotnet-vulnerable.json" >> "$TMP"
+fi
+
+# PHPStan: unused-code rules -> deadcode, cognitive complexity -> complexity. Its general errors (no file, no
+# rule) are filed once: under static, or else under the first requested stage PHPStan serves.
 if valid_json "${OUT}/phpstan.json"; then
-  jq -c '
-    (.files // {} | to_entries[] | .key as $f | .value.messages[]
+  jq -c --argjson map "$STAGE_OF" --arg stages "$STAGES" '
+    (($stages | split(",")) as $wanted
+      | first($map.phpstan[] | select(. as $s | $wanted | index($s))) // "static") as $general
+    | (.files // {} | to_entries[] | .key as $f | .value.messages[]
       | (.identifier // "phpstan") as $id
       | {tool:"phpstan",
          stage:(if ($id | test("unused"; "i")) then "deadcode"
                 elif ($id | test("complexity"; "i")) or (.message | test("^Cognitive complexity"; "i")) then "complexity"
                 else "static" end),
          rule:$id, severity:"error", file:$f, line:(.line // 0), message:.message}),
-    (.errors[]? | {tool:"phpstan", stage:"static", rule:"phpstan-error", severity:"error", file:"", line:0, message:.})
+    (.errors[]? | {tool:"phpstan", stage:$general, rule:"phpstan-error", severity:"error", file:"", line:0, message:.})
   ' "${OUT}/phpstan.json" >> "$TMP"
 fi
 
@@ -119,11 +171,13 @@ if valid_json "${OUT}/knip.json"; then
   ' "${OUT}/knip.json" >> "$TMP"
 fi
 
-# Radon: cyclomatic complexity above threshold.
+# Radon: cyclomatic complexity above threshold, per function and method (a class entry aggregates its methods
+# and is not a function).
 if valid_json "${OUT}/radon.json"; then
   jq -c --argjson max "$CYCLOMATIC_MAX" '
     to_entries[] | .key as $f | .value | arrays | .[]
     | (., (.methods[]? // empty))
+    | select(.type != "class")
     | select(.complexity > $max)
     | {tool:"radon", stage:"complexity", rule:"cyclomatic", severity:"error", file:$f, line:(.lineno // 0),
        message:("cyclomatic complexity of " + ((.classname // "" | if . == "" then "" else . + "." end) + .name)

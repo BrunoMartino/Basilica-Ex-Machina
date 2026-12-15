@@ -11,5 +11,6 @@ paths = [
   '''(^|/)node_modules/''',
   '''(^|/)vendor/''',
   '''(^|/)\.venv/''',
+  '''(^|/)venv/''',
   '''(^|/)graphify-out/''',
 ]

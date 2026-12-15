@@ -20,7 +20,7 @@ Primary goal: a site that looks like a studio made it. Secondary: respect what a
 
 ## Budget rules (token discipline)
 
-1. No preview gate, no variants, no restating the plan. One approval stop (CONCEPT). Then run to the end.
+1. No preview gate, no variants, no restating the plan. One creative approval (CONCEPT): the permissions (npm install, local server) and the missing style fields are asked there too. The only other asks are the BRIEF collection (one message) and two point questions: isolated page template or headless on WordPress without LiveCanvas (DETECT), and what to do when the generated hero video still fails after one redo (ASSETS). Otherwise run to the end.
 2. Read a `references/*.md` file only at the step that names it. Do not read `_jutsu/gsap` unless writing GSAP outside `template/app.js`.
 3. Use the scripts; do not hand-write ffmpeg/API calls. Do not re-read files you just wrote.
 4. Ask only what DETECT and the brief cannot answer, one AskQuestion with all open items.
@@ -32,8 +32,8 @@ Primary goal: a site that looks like a studio made it. Secondary: respect what a
 2. Never commit or print API keys. Never write `.env`.
 3. Every section image uses `.art` + a mask variant. No bare `<img>` with corners. All text lives in a `.panel`.
 4. One `<h1>`. Copy: concrete nouns of the niche; no invented testimonials, numbers, awards. Banned words list in `references/art-direction.md`.
-5. Motion: GSAP + ScrollTrigger from the template. `prefers-reduced-motion` always honoured. Transform/opacity only.
-6. Never install a dependency or start a dev server without asking. Never deploy.
+5. Motion: GSAP + ScrollTrigger from the template. `prefers-reduced-motion` always honoured. Transform/opacity by default; `filter: blur()` and `clip-path` only in the listed recipes (the moment blur in `template/app.js`, the mask transition in `references/motion.md`).
+6. Never install a dependency or start a dev server without the user's OK, asked once in the CONCEPT stop. Never deploy.
 7. Existing design system wins over template tokens (see DESIGN below).
 
 ## Pipeline
@@ -55,19 +55,19 @@ Output is one line per signal (`stack=`, `css=`, `anim=`, `tokens=`, `forms=`, `
 | `stack=` | Mode | Read |
 |---|---|---|
 | `static` | Static folder, vendored GSAP | — |
-| `frontend+backend` / `framework:<next\|astro\|vite…>` | Static front, contact → backend endpoint, GSAP via npm (ask) | `references/stacks.md` §Isolated backend |
+| `frontend+backend` / `framework:<next\|astro\|vite…>` | Static front, contact → backend endpoint, GSAP via npm (permission asked in the CONCEPT stop) | `references/stacks.md` §Isolated backend |
 | `wordpress+livecanvas` | Child theme assets + LiveCanvas sections | `references/stacks.md` §LiveCanvas |
 | `wordpress` (no LiveCanvas) | Ask: isolated page template or headless | `references/stacks.md` |
 
-Missing `ffmpeg`/`python3` in `tools=` → tell the user, stop until present (only needed when generating or slicing).
+Missing `ffmpeg`/`python3` in `tools=` → tell the user, stop until present (only needed when generating or slicing). Missing `rg` in `tools=` (the script also prints a `missing=rg` line) → `css`, `tokens`, `anim` and `forms` come back `unknown`, which is not `none`, and the LiveCanvas theme check did not run: tell the user, stop until ripgrep is present or the user states the stack, tokens and form handling.
 
 ### 2. BRIEF
 
 Collect in one message (skip what DETECT or the user already gave): brand name, what/for whom, colours (hex) + fonts + 3 mood words, logo path, copy or key claims, references, WhatsApp number + opening message, contact destination (email / endpoint / existing form), sections. Save `brief.json` in the project (shape: `references/brief.example.json`).
 
-### 3. CONCEPT (the only stop)
+### 3. CONCEPT (the creative approval)
 
-Read `references/art-direction.md`. Post, in ≤12 lines: visual metaphor (1 sentence), hero shot script (single continuous shot, 3 thirds = 3 text moments), section list with title + image per section, palette + fonts (existing tokens if any), what will be generated vs reused, estimated OpenRouter cost if generating (`or_video.py --list`, `or_image.py --list`). Wait for OK.
+Read `references/art-direction.md`. Post, in ≤12 lines: visual metaphor (1 sentence), hero shot script (single continuous shot, 3 thirds = 3 text moments), section list with title + image per section, palette + fonts (existing tokens if any), what will be generated vs reused, estimated OpenRouter cost if generating (`or_video.py --list`, `or_image.py --list`). In the same message ask, once, everything still open: permission to `npm i gsap` (npm mode), permission to start the local server for VERIFY, and every style field DETECT and the brief left open (colours, fonts). Wait for OK.
 
 ### 4. ASSETS
 
@@ -98,7 +98,7 @@ bash $SKILL_DIR/scripts/vendor_gsap.sh <p>/site/assets/vendor      # static mode
 
 Edit `site/config.js` (name, whatsapp, contact, frames line), `site/index.html` (copy, sections, fonts `<link>`), tokens at top of `site/styles.css`.
 
-**DESIGN.** `tokens=` found (`:root`, Tailwind theme, Bootstrap SCSS, `MASTER.md`): read `_jutsu/web-styling` and map `--bg --bg-2 --text --text-muted --accent --font-display --font-body` to the existing values; do not introduce a new palette. Greenfield: derive from brief; font pairs in `art-direction.md`. `--bg` must equal the hex used in image prompts.
+**DESIGN.** `tokens=` found (`:root`, Tailwind theme, Bootstrap SCSS, `MASTER.md`): read `_jutsu/web-styling` and map `--bg --bg-2 --text --text-muted --accent --font-display --font-body` to the existing values; do not introduce a new palette. Its "AskQuestion one field at a time" does not apply under sugoi: the missing fields were collected in the CONCEPT stop. Greenfield: derive from brief; font pairs in `art-direction.md`. `--bg` must equal the hex used in image prompts.
 
 Logo file → `assets/logo.(svg|png)` in header + footer; none → `.brand-text`. Sections not in brief → remove. Testimonials without real quotes → remove.
 
@@ -112,7 +112,7 @@ Static: done. Other modes: follow the matching section of `references/stacks.md`
 
 ```bash
 python3 $SKILL_DIR/scripts/verify.py <p>/site        # exit 1 on placeholders, bad config, frame mismatch, bare <img>, missing files
-cd <p>/site && python3 -m http.server 4173           # ask before starting; then browser: desktop + 390px, scroll the hero both ways
+cd <p>/site && python3 -m http.server 4173           # permission given in the CONCEPT stop; then browser: desktop + 390px, scroll the hero both ways
 ```
 
 Browser check: video scrubs both directions, moments land on the right thirds, no image shows an edge, nothing overflows at 390px, WhatsApp opens the right number, form submits (or native action works).

@@ -6,7 +6,7 @@ Build in a staging folder `<p>/site/` first (static layout), run `verify.py` the
 
 **Assets**: frames and images stay static (`public/`, CDN). Never pass frames through an upload pipeline.
 
-**GSAP**: project has `package.json` → ask, then `npm i gsap`. Expose globals once, before `app.js`:
+**GSAP**: project has `package.json` → `npm i gsap` (permission asked in the CONCEPT stop). Expose globals once, before `app.js`:
 
 ```js
 import gsap from "gsap";
@@ -31,7 +31,7 @@ Works as the main theme: LiveCanvas emits the HTML you write, Picostrap adds no 
 4. **Bootstrap collisions**: everything is scoped under `body.sugoi`; if a Picostrap utility still wins (headings, `.container` padding), raise specificity with `body.sugoi .x` rather than `!important`.
 5. **Cache / optimizer plugins** (WP Rocket, LiteSpeed, Autoptimize, Perfmatters): exclude handles `gsap`, `gsap-st`, `sugoi` from defer/delay/combine; exclude `/sugoi/` from image lazy-load and from "remove unused CSS". Tell the user in HANDOFF.
 6. **Ancestor with `overflow:hidden`** (page builder wrapper, theme container): `position: sticky` on `.cine-stage` breaks → switch to ScrollTrigger pin (recipe in `motion.md`).
-7. **R3F** does not fit LiveCanvas (needs a separate React build). 3D → vanilla Three.js in `app.js`.
+7. **R3F** does not fit LiveCanvas (needs a separate React build). 3D → vanilla Three.js in `app.js`. `_jutsu/threejs-r3f` covers React Three Fiber only; its one vanilla reference is the "When to Use" row `Vanilla 3D | Three.js direct`.
 
 ## WordPress without LiveCanvas (Elementor, Divi, block themes)
 

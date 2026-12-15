@@ -11,7 +11,7 @@ Answer LiveCanvas/Picostrap questions **from cached docs and source, never from 
 ## Workflow
 
 1. **Sync cache** (skip if fresh, < 7 days): `bash .claude/skills/learn-live-canvas/scripts/sync-docs.sh` from repo root.
-2. **Locate sources** for the topic (table below), search with `rg`.
+2. **Locate sources** for the topic (table below), search with `rg --no-ignore "<term>" .claude/skills/learn-live-canvas/reference/cache/` (the cache is git-ignored: inside a git repo plain `rg` skips it).
 3. **Fetch gaps** only if the cache lacks the topic.
 4. **Answer** with: direct answer → LC attributes/shortcodes/PHP patterns from cache → Picostrap hooks when theme integration is involved → source link (`docs.livecanvas.com/{slug}/` or GitHub path).
 

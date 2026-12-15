@@ -81,7 +81,7 @@ src
 ## Quality and Static Analysis
 
 - The gate is `babylon-gardens`; every stage (format, static, security, deadcode, complexity, duplication, tests) must be green before a push. Tools for this stack: `TBD: list from the babylon-gardens stack table`.
-- Thresholds (copied into `quality-baseline.json` by SETUP): cyclomatic complexity ≤ 10 per function, cognitive complexity ≤ 15 per function, duplication ≤ 3%, security findings of severity medium or higher fail, any leaked secret fails.
+- Thresholds: cyclomatic complexity ≤ 10 per function, cognitive complexity ≤ 15 per function, duplication ≤ 3%, security findings of severity medium or higher fail, any leaked secret fails. SETUP never reads `docs/harness/`: it writes `quality-baseline.json` with the skill defaults when the file does not exist, and never overwrites it. Values that differ from those defaults are copied from this document into `quality-baseline.json` by the user, or by Ingegnere with the user's approval, and SETUP is re-run with `--force` so the tool configs follow.
 - A function allowed to exceed the complexity thresholds must carry a block comment stating why; the exception is recorded in the Quality Run report as Accepted Risk and decided by the user, never silenced.
 - No inline suppressions, ignore files, baselines or threshold bumps by agents (`babylon-gate`); a false positive is reported as Accepted Risk with its reason.
 - Dead code is removed, not commented out; unused exports, parameters and imports fail the gate.

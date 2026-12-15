@@ -495,22 +495,15 @@ Remove duplicates:
 {# Unique vendor names #}
 ```
 
-### limit
+### limit and offset (not filters)
 
-Limit array to N items:
-
-```liquid
-{{ collection.products | limit: 5 }}
-{# First 5 products #}
-```
-
-### offset
-
-Skip first N items:
+`limit` and `offset` are parameters of the `for` tag, not filters - Liquid has no `limit` or `offset` filter:
 
 ```liquid
-{{ collection.products | offset: 10 }}
-{# Products from 11th onward #}
+{% for product in collection.products limit: 5 offset: 10 %}
+  {{ product.title }}
+{% endfor %}
+{# 5 products, starting after the first 10 #}
 ```
 
 ### concat
@@ -588,20 +581,43 @@ Get theme asset CDN URL:
 {# Output: //cdn.shopify.com/s/files/1/0000/0000/t/1/assets/logo.png #}
 ```
 
-### img_url
+### image_url
 
-Generate image URL with size:
+Generate a CDN image URL. A `width` or a `height` is required (maximum 5760px each):
 
 ```liquid
-{{ product.featured_image | img_url: '500x500' }}
-{# Resize to 500x500 #}
+{{ product.featured_image | image_url: width: 500 }}
+{# Resize to 500px wide; height follows the aspect ratio #}
 
-{{ product.featured_image | img_url: 'large' }}
-{# Named size: pico, icon, thumb, small, compact, medium, large, grande, 1024x1024, 2048x2048 #}
+{{ product.featured_image | image_url: width: 400, height: 400, crop: 'center' }}
+{# With crop: top, center, bottom, left, right, or region #}
 
-{{ product.featured_image | img_url: '500x500', crop: 'center' }}
-{# With crop #}
+{{ product.featured_image | image_url: width: 450, format: 'pjpg' }}
+{# format accepts pjpg and jpg; otherwise Shopify picks the best format for the client #}
 ```
+
+Works on `article`, `collection`, `image`, `line_item`, `product`, `variant` and `country` objects, and on their `src` property.
+
+### image_tag
+
+Generate an `<img>` tag from an `image_url`, with `srcset`, `width` and `height`:
+
+```liquid
+{{ product.featured_image | image_url: width: 800 | image_tag }}
+
+{{ product.featured_image | image_url: width: 800 | image_tag: alt: 'Alt text', class: 'product-image', loading: 'lazy' }}
+
+{{ product.featured_image | image_url: width: 1600 | image_tag: widths: '400, 800, 1600', sizes: '(min-width: 750px) 50vw, 100vw' }}
+
+{{ section.settings.hero | image_url: width: 1920 | image_tag: preload: true, loading: 'eager', fetchpriority: 'high' }}
+{# preload: true also sends a Link rel=preload header - use sparingly #}
+```
+
+Without `preload`, `loading` is set to `lazy` automatically for images in sections further down the page.
+
+### img_url (deprecated)
+
+The `img_url` filter is deprecated and has been replaced by `image_url`. Convert `img_url: '500x500'` to `image_url: width: 500, height: 500`, and named sizes such as `'large'` to an explicit `width`. Theme Check's `DeprecatedFilter` check reports remaining uses.
 
 ### link_to_type
 
@@ -858,7 +874,7 @@ Filters execute left-to-right and can be chained:
 {% endfor %}
 ```
 
-2. **Use `limit` and `offset` filters** instead of manual iteration control
+2. **Use the `limit` and `offset` parameters of the `for` tag** instead of manual iteration control (they are not filters)
 
 3. **Combine filters intelligently** to reduce operations:
 
@@ -866,8 +882,15 @@ Filters execute left-to-right and can be chained:
 {# ❌ Less efficient: #}
 {% assign titles = collection.products | map: "title" %}
 {% assign sorted = titles | sort %}
-{% assign limited = sorted | limit: 5 %}
+{% assign limited = sorted | slice: 0, 5 %}
 
 {# ✅ More efficient: #}
-{% assign limited_titles = collection.products | map: "title" | sort | limit: 5 %}
+{% assign limited_titles = collection.products | map: "title" | sort | slice: 0, 5 %}
 ```
+
+## Sources (verified 2026-12)
+
+- Every filter heading in this file was checked against `https://shopify.dev/docs/api/liquid/filters/<name>` (page exists; deprecation banner read)
+- <https://shopify.dev/docs/api/liquid/filters/image_url>, `/image_tag`, `/img_url` — parameters and the `img_url` deprecation
+- <https://shopify.dev/docs/api/liquid/tags/for> — `limit` and `offset` are `for` parameters
+- Not re-checked in this pass: the example outputs shown for each filter

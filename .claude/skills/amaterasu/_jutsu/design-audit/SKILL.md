@@ -11,11 +11,9 @@ Final checkpoint. Load at end of creative pipeline.
 ## Static pass — run CLI, not hand greps
 
 ```bash
-go -C .claude/skills/amaterasu/_jutsu/ui-ux-pro-max/cli run . audit .
-# or: ui-ux-pro-max audit .
+# From the project root. The root is an absolute path: `go -C` runs inside the CLI folder, where `.` is the CLI itself.
+go -C .claude/skills/amaterasu/_jutsu/ui-ux-pro-max/cli run . audit "$PWD"
 ```
-
-Add `--json` to post-process. `--only <check-id>` runs one check.
 
 ### Result semantics
 
@@ -40,13 +38,14 @@ Add `--json` to post-process. `--only <check-id>` runs one check.
 | `conditional-render-no-exit` | important | `{cond && <` / ternary mount without AnimatePresence/exit |
 | `hover-no-transition` | important | `:hover` without transition/animation |
 | `js-driven-animation` | important | `setTimeout`/`setInterval` driving visuals (not debounce/fetch) |
+| `no-1920-container` | important | no 1920px max-width container anywhere: `max-w-[1920px]`, `max-width: 1920px` or `maxWidth: 1920` (absence = finding) |
 | `decorative-motion-not-hidden` | nice | motion/Lottie/Canvas without aria |
 | `will-change-broad` | nice | permanent `will-change` |
 | `inline-style-object` | nice | `style={{` outside transform/opacity |
 
 **Inventory (judgement, not pass/fail):** duration spread (target 3–5 distinct); easing spread (named handful).
 
-Scans: `src`, `app`, `pages`, `components`, … — skips `node_modules`, `.next`, build output. Covers `.tsx`/`.jsx`/`.vue`/`.svelte`/`.astro`/CSS.
+Scans: `src`, `app`, `pages`, `components`, … — skips `node_modules`, `.next`, build output and the agent-kit folders (`.claude`, `.cursor`, `.opencode`). Covers `.tsx`/`.jsx`/`.vue`/`.svelte`/`.astro`/CSS.
 
 ## Stack-specific (profiler/device — not in CLI)
 
@@ -77,11 +76,11 @@ Scans: `src`, `app`, `pages`, `components`, … — skips `node_modules`, `.next
 ### Important (current sprint)
 - Conditional render without exit (`AnimatePresence`)
 - Hover without transition
-- Decorative motion without `aria-hidden`
 - Timer-driven animation loops
 - >8 unique duration values
 
 ### Nice-to-have (backlog)
+- Decorative motion without `aria-hidden`
 - Lists without stagger
 - Inline styles without transition
 - Excessive `will-change`

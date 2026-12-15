@@ -54,7 +54,7 @@ Lower `scrub` to `0.3` when Lenis is on. Not for LiveCanvas unless the theme has
 
 ## Three.js hero (replaces the image sequence)
 
-Read `_jutsu/threejs-r3f` (vanilla section). Keep the same `.cine` / `.cine-stage` shell; swap `<canvas class="cine-canvas">` for the WebGL canvas. Camera path from the timeline:
+Read `_jutsu/threejs-r3f`: the module covers React Three Fiber only; its one vanilla reference is the "When to Use" row `Vanilla 3D | Three.js direct`, with no vanilla recipe, so write the scene with Three.js directly. Keep the same `.cine` / `.cine-stage` shell; swap `<canvas class="cine-canvas">` for the WebGL canvas. Camera path from the timeline:
 
 ```js
 const cam = { t: 0 };

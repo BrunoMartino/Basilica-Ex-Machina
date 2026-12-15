@@ -12,13 +12,13 @@ The quality gate (`babylon-gardens` skill) and Lefthook are the project's walls.
 - `lefthook.yml` (and variants), the installed git hooks, `lefthook install` / `lefthook uninstall`.
 - `scripts/quality/run.sh`, `scripts/quality/aggregate.sh`, the skill's `check.sh` / `setup.sh`.
 - `quality-baseline.json` (thresholds, `security_fail_severity`, `semgrep_configs`, `test_commands`).
-- Gate tool configs: `.gitleaks.toml`, `.jscpd.json`, `ruff.toml`, `mypy.ini`, `biome.json`, `.oxlintrc.json`, `phpstan.neon`, `phpmd.xml`, `.phan/config.php`, `.php-cs-fixer.dist.php`, and the `[tool.*]` gate sections of `pyproject.toml`.
+- Gate tool configs: `.gitleaks.toml`, `.jscpd.json`, `ruff.toml`, `mypy.ini`, `biome.json`, `.oxlintrc.json` / `.oxlintrc.jsonc` / `oxlint.config.ts`, `phpstan.neon`, `phpmd.xml`, `.phan/config.php`, `.php-cs-fixer.dist.php` / `.php-cs-fixer.php`, `scripts/quality/dotnet/*` (C#), and the `[tool.*]` gate sections of `pyproject.toml`.
 - The report: `.quality/report.json` is read, never edited, deleted or replaced to claim a pass.
 
 ## Counts as bypass or alteration
 
 - `git commit --no-verify`, `git push --no-verify`, `LEFTHOOK=0`, `LEFTHOOK_EXCLUDE`, `lefthook run` instead of `check.sh`, uninstalling or disabling hooks.
-- Removing, skipping or weakening a stage, job, tool or rule; raising a threshold; lowering `security_fail_severity`; shrinking the scanned scope; adding ignore/exclude/allowlist entries or baseline files that hide existing findings.
+- Removing, skipping or weakening a stage, job, tool or rule; raising a threshold; raising `security_fail_severity` (the lowest severity that fails: `medium` → `high` lets medium findings pass); shrinking the scanned scope; adding ignore/exclude/allowlist entries or baseline files that hide existing findings.
 - Inline suppressions on findings the gate reported: `# noqa`, `# type: ignore`, `# nosec`, `# nosemgrep`, `// nolint`, `//nolint`, `// biome-ignore`, `// oxlint-disable`, `// eslint-disable`, `@phpstan-ignore`, `@SuppressWarnings`, `gitleaks:allow`, `# pragma: no cover` and equivalents.
 - Editing or deleting tests so the `tests` stage passes (see `persisted-tester`).
 - Reporting a green gate without running `check.sh`, or reading a stale `.quality/report.json`.

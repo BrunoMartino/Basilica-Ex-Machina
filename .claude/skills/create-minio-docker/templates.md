@@ -1,6 +1,6 @@
 # Templates — create-minio-docker
 
-Substituir apenas os placeholders `<...>`. Manter o resto verbatim.
+Replace only the `<...>` placeholders. Keep the rest verbatim.
 
 ## Dockerfile
 
@@ -26,8 +26,8 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-      MINIO_SERVER_URL: https://<dominio-api>
-      MINIO_BROWSER_REDIRECT_URL: https://<dominio-console>
+      MINIO_SERVER_URL: https://<api-domain>
+      MINIO_BROWSER_REDIRECT_URL: https://<console-domain>
     volumes:
       - minio-data:/data
     healthcheck:
@@ -56,16 +56,16 @@ volumes:
   minio-data:
 ```
 
-Notas para o agente:
+Notes for the agent:
 
-- Um `mc mb --ignore-existing local/<bucket>` por bucket pedido.
-- Bucket público de download: acrescentar `mc anonymous set download local/<bucket>` após o `mc mb`.
-- Se o usuário não quiser Dockerfile próprio, trocar `build: .` por `image: quay.io/minio/minio:latest` e acrescentar `command: server /data --console-address ":9001"`.
+- One `mc mb --ignore-existing local/<bucket>` per requested bucket.
+- Public download bucket: add `mc anonymous set download local/<bucket>` after the `mc mb`.
+- If the user does not want their own Dockerfile, replace `build: .` with `image: quay.io/minio/minio:latest` and add `command: server /data --console-address ":9001"`.
 
-## .env.example (acréscimo)
+## .env.example (addition)
 
 ```bash
-# MinIO (valores reais só nas Environment Variables do Coolify)
+# MinIO (real values only in Coolify's Environment Variables)
 MINIO_ROOT_USER=changeme
 MINIO_ROOT_PASSWORD=changeme
 ```
@@ -73,63 +73,63 @@ MINIO_ROOT_PASSWORD=changeme
 ## install.md
 
 ```markdown
-# MinIO — Deploy no Coolify
+# MinIO — Deploy on Coolify
 
-## 1. Pré-requisitos
+## 1. Prerequisites
 
-- Coolify instalado e acessível.
-- DNS apontado para o servidor do Coolify:
-  - `<dominio-api>` → API S3
-  - `<dominio-console>` → Console web
+- Coolify installed and reachable.
+- DNS pointed at the Coolify server:
+  - `<api-domain>` → S3 API
+  - `<console-domain>` → web Console
 
-## 2. Deploy no Coolify
+## 2. Deploy on Coolify
 
-1. **Projects → Add Resource → Docker Compose** e aponte para este repositório/diretório (`<destino>/docker-compose.yml`).
-2. Em **Environment Variables**, defina:
-   - `MINIO_ROOT_USER` — ex.: `admin`
-   - `MINIO_ROOT_PASSWORD` — gere com `openssl rand -hex 16`
-3. Em **Domains** do serviço `minio`, mapeie:
-   - `https://<dominio-api>` → porta **9000**
-   - `https://<dominio-console>` → porta **9001**
-4. Clique em **Deploy**. O serviço `createbuckets` roda uma vez e cria os buckets iniciais.
+1. **Projects → Add Resource → Docker Compose** and point it at this repository/directory (`<target>/docker-compose.yml`).
+2. Under **Environment Variables**, set:
+   - `MINIO_ROOT_USER` — e.g. `admin`
+   - `MINIO_ROOT_PASSWORD` — generate it with `openssl rand -hex 16`
+3. Under **Domains** of the `minio` service, map:
+   - `https://<api-domain>` → port **9000**
+   - `https://<console-domain>` → port **9001**
+4. Click **Deploy**. The `createbuckets` service runs once and creates the initial buckets.
 
-## 3. Formas de acesso
+## 3. Access methods
 
-### Console web
+### Web Console
 
-- URL: `https://<dominio-console>`
+- URL: `https://<console-domain>`
 - Login: `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD`
 
-### API S3 (aplicações e mc)
+### S3 API (applications and mc)
 
-- Endpoint: `https://<dominio-api>` (path-style, região `us-east-1`)
+- Endpoint: `https://<api-domain>` (path-style, region `us-east-1`)
 
 ```bash
-mc alias set myminio https://<dominio-api> <ACCESS_KEY> <SECRET_KEY>
+mc alias set myminio https://<api-domain> <ACCESS_KEY> <SECRET_KEY>
 mc ls myminio
 ```
 
 ## 4. Buckets
 
-Criados automaticamente no primeiro deploy: `<lista-de-buckets>`.
+Created automatically on the first deploy: `<bucket-list>`.
 
-Para criar mais:
+To create more:
 
 - **Console**: Buckets → Create Bucket.
-- **mc**: `mc mb myminio/<novo-bucket>`
-- Download público: `mc anonymous set download myminio/<bucket>`
+- **mc**: `mc mb myminio/<new-bucket>`
+- Public download: `mc anonymous set download myminio/<bucket>`
 
-## 5. Credenciais para as aplicações
+## 5. Credentials for the applications
 
-Não use as credenciais root nas aplicações. Crie uma access key dedicada:
+Do not use the root credentials in the applications. Create a dedicated access key:
 
-1. Console → **Access Keys → Create Access Key** (ou `mc admin accesskey create myminio/`).
-2. Guarde o par gerado no secret manager / Environment Variables do Coolify da aplicação.
+1. Console → **Access Keys → Create Access Key** (or `mc admin accesskey create myminio/`).
+2. Store the generated pair in the application's secret manager / Coolify Environment Variables.
 
-Variáveis de ambiente para o `.env.example` da aplicação consumidora:
+Environment variables for the consuming application's `.env.example`:
 
 ```bash
-S3_ENDPOINT=https://<dominio-api>
+S3_ENDPOINT=https://<api-domain>
 S3_ACCESS_KEY=changeme
 S3_SECRET_KEY=changeme
 S3_BUCKET=<bucket-1>

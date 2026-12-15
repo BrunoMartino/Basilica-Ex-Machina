@@ -2,7 +2,7 @@
 
 A closed set of **cybersecurity skills** folded into this toolkit: code and infrastructure auditing, incident response, finding triage, authorized offensive operations, and security communication.
 
-This is not the full catalog of the upstream project — only the skills picked for this harness 
+This is not the full catalog of the upstream project — only the skills picked for this harness (see [Origin and license](#origin-and-license)).
 
 [Português](README.md)
 
@@ -28,21 +28,21 @@ controspia/
 
 Each skill lives in its own folder with a `SKILL.md`, in the harness's normal format. The `offensive/` and `report/` subfolders are organizational: they separate what needs formal authorization from what is a communication deliverable.
 
-> If your agent version doesn't discover skills in subfolders, copy the leaf folder (e.g. `offensive/web-pentest/`) straight into `.opencode/skills/` — the `SKILL.md` content is unchanged.
+> If your agent version doesn't discover skills in subfolders, copy the leaf folder (e.g. `offensive/web-pentest/`) straight into your host's skills folder (`.claude/skills/`, `.cursor/skills/` or `.opencode/skills/`) — the `SKILL.md` content is unchanged.
 
 ## How to use
 
-1. Copy `controspia/` into the target project's `.opencode/skills/` (Claude Code) or `.cursor/skills/` (Cursor). Both copies in this repository are identical.
+1. Copy `controspia/` into the target project's `.claude/skills/` (Claude Code), `.cursor/skills/` (Cursor) or `.opencode/skills/` (OpenCode). The three copies in this repository are identical.
 2. Invoke by name (`/owasp-audit`, `/finding-triage`, …) or just describe the task — each `SKILL.md` carries its activation triggers in `description` ("OWASP", "BOLA", "incident response", "triage this finding", …).
 3. Bring stack context and priorities. The skills bring methodology and report format; what counts as critical in your domain comes from you and from `docs/harness/`.
-4. The offensive skills stop and ask for proof of authorization before any active step. That is deliberate — do not work around it.
+4. The offensive skills stop and ask for proof of authorization before any active step (`osint-recon` asks for a legitimate purpose instead — an ethics check). That is deliberate — do not work around it.
 
 ### Relationship with the rest of the harness
 
 - `docs/harness/` stays binding (the `all-for-harness` rule): finding severity and priority must be read against `domain_invariantes.md`, `operational_constraints.md`, and `forbidden_patterns.md`.
 - Before inferring architecture or flows during an audit, the `graphify-first` rule applies — query the graph, then open only the files it pointed at.
 - Production fixes that need coverage follow `persisted-tester`: new tests, existing ones untouched.
-- Already in the toolkit and complementary: the `security-auditor` agent (exploitable backend vulnerabilities), `dependency-guardsman` (npm CVEs and supply chain), `data-guardsman` (crypto, secrets, data access), `audit-guardsman` (audit logging), `wordpress-developer` (WordPress surface).
+- Already in the toolkit and complementary: the `ingegnere` agent (runs these audits in parallel and fixes what they find), the `babylon-gardens` quality gate (secret and security scanners — Gitleaks, Semgrep, gosec, Bandit), `wordpress-developer` (WordPress surface).
 
 ## Audit and response skills
 
@@ -68,7 +68,7 @@ Each skill lives in its own folder with a `SKILL.md`, in the harness's normal fo
 
 **When to use.** Docker, Helm, Kustomize, or Kubernetes sit in the deploy path; image hardening, rootless, distroless.
 
-**When not to use.** Cloud IAM and managed services, and application package CVEs, are out of scope — the former isn't in this block, the latter belongs to `dependency-guardsman`.
+**When not to use.** Cloud IAM and managed services, and application package CVEs, are out of scope — the former isn't in this block, the latter only gets the A06 sanity check in `owasp-audit`.
 
 ### `incident-triage` — incident response (NIST SP 800-61)
 
@@ -80,7 +80,7 @@ Each skill lives in its own folder with a `SKILL.md`, in the harness's normal fo
 
 ### `finding-triage` — one finding, one disposition
 
-**What it does.** Five steps: restate the finding in your own words, check whether it is actually true (false positive, reachability), assign contextual severity instead of the scanner's score, pick the disposition, and write the text that defends it — with ticket fields, owner, and target date.
+**What it does.** Six steps: restate the finding in your own words, check whether it is actually true (false positive, reachability), assign contextual severity instead of the scanner's score, pick the disposition, write the text that defends it — with ticket fields, owner, and target date — and validate the writeup.
 
 **When to use.** "Is this real?", "should we fix this?", mitigation plan, accepted-risk justification, compensating controls, contextual CVSS.
 
@@ -88,7 +88,7 @@ Each skill lives in its own folder with a `SKILL.md`, in the harness's normal fo
 
 ## `offensive/` — explicit authorization only
 
-These four skills open with an authorization check and refuse ambiguous targets. Use them on contracted pentests, bug bounty programs with published scope, CTFs, and your own labs. Have scope, window, and written authorization on file before you start.
+Three of these skills (`recon`, `web-pentest`, `red-legio`) open with an authorization check and refuse ambiguous targets; `osint-recon` opens with an ethics check instead (legitimate purpose, public information only, no harassment or doxing). Use them on contracted pentests, bug bounty programs with published scope, CTFs, and your own labs. Have scope, window, and written authorization on file before you start.
 
 ### `offensive/recon` — attack surface enumeration
 
@@ -128,7 +128,7 @@ These four skills open with an authorization check and refuse ambiguous targets.
 
 ### `report/security-comms` — translating security for decision-makers
 
-**What it does.** Drafts (or reviews) deliverables for seven audiences — board, executive leadership, engineering leadership, the individual engineer, customer success / sales engineering, customers under public disclosure, and procurement / legal / compliance — with what each one needs and what makes them stop reading. Two modes: draft from technical input, or review a draft. Ships templates (board incident update, executive summary, customer disclosure, risk and spend justification).
+**What it does.** Drafts (or reviews) deliverables for seven audiences — board, executive leadership, engineering leadership, the individual engineer, customer success / sales engineering, customers under public disclosure, and procurement / legal / compliance — with what each one needs and what makes them stop reading. Two modes: draft from technical input, or review a draft. Ships six templates: board update on a security incident, executive memo asking for a decision, customer-facing breach disclosure (draft, legal review required), internal post-mortem narrative, audit-findings translation for engineering, and sales-engineering FAQ.
 
 **When to use.** The technical work is done and has to land outside security: incident communication, post-mortem narrative, audit findings for stakeholders, spend justification.
 
@@ -138,7 +138,7 @@ These four skills open with an authorization check and refuse ambiguous targets.
 
 The `SKILL.md` files keep their original text and cite upstream skills that were **not** brought over — among others: `dependency-audit`, `cloud-audit`, `iam-audit`, `siem-detection`, `disk-forensics`, `breach-patterns`, `soc-operations`, `threat-hunting`, `vuln-research`, `threat-modeling`, `secrets-audit`, `prompt-injection`, `privacy-engineering`, `pci-audit`, `hipaa-audit`, `ai-risk-management`, `csf-mapping`.
 
-Treat any of those as a reading suggestion, not an invocable skill. Some have a local equivalent: `dependency-audit` → `dependency-guardsman`; `secrets-audit` / crypto → `data-guardsman`; A09 (logging) → `audit-guardsman`.
+Treat any of those as a reading suggestion, not an invocable skill. Two have a partial local equivalent: `dependency-audit` → the A06 sanity check in `owasp-audit`; `secrets-audit` → the Gitleaks stage of the `babylon-gardens` quality gate. The others have none in this kit.
 
 ## Origin and license
 

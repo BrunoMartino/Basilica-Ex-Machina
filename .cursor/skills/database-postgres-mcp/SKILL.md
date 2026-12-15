@@ -27,7 +27,7 @@ If the clone fails (404/auth): the repo may be private. Ask the user for access 
 
 Read the repo's `README.md` (and any `INSTALL`/`docs/`) and follow **its** instructions — they are the source of truth for runtime (Node/Python), dependency install command, entrypoint, and required environment variables. Typical patterns:
 
-- Node: `npm install` (run [`dependency-guardsman`](../dependency-guardsman/SKILL.md) checks on new lockfiles) and an entry like `node dist/index.js` or `npx`.
+- Node: `npm install` (check new lockfiles with [`owasp-audit`](../controspia/owasp-audit/SKILL.md), section A06 — Vulnerable Components) and an entry like `node dist/index.js` or `npx`.
 - Python: `uv sync` / `pip install -e .` and a module entrypoint.
 
 Identify from the README: the exact env var names for the connection string and the port exposed for queries.

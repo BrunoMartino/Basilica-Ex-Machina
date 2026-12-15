@@ -1,7 +1,9 @@
 # amaterasu-sugoi · picks the image encoder. Defines EXT and extract().
 # extract <input> <ffmpeg-filter> <out-dir> <quality> [name-pattern=f_%04d]
 
-if ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libwebp; then
+# No pipe into `grep -q`: it exits on the first match, ffmpeg dies with SIGPIPE and
+# `pipefail` in the sourcing script turns the test false.
+if [[ "$(ffmpeg -hide_banner -encoders 2>/dev/null)" == *libwebp* ]]; then
   MODE=ffmpeg-webp; EXT=webp
 elif command -v cwebp >/dev/null; then
   MODE=cwebp; EXT=webp

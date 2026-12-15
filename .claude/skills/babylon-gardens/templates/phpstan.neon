@@ -6,6 +6,15 @@ parameters:
   excludePaths:
     analyseAndScan:
       - vendor (?)
+      - node_modules (?)
+      - dist (?)
+      - build (?)
+      - coverage (?)
+      - .quality (?)
+      - graphify-out (?)
+      - .claude (?)
+      - .cursor (?)
+      - .opencode (?)
 @PHP_BOOTSTRAP@
   cognitive_complexity:
     class: 50

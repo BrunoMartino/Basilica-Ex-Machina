@@ -352,15 +352,16 @@ Isolated scope (preferred method):
 </div>
 ```
 
-#### include
+#### include (deprecated)
 
-Shared scope (legacy, avoid in new code):
+Deprecated and replaced by `render`: the way `include` shares variables with the parent template reduces performance and makes code harder to read and maintain. Do not use it in new code; convert existing uses to `render` with explicit parameters.
 
 ```liquid
+{# ❌ Deprecated #}
 {% include 'product-details' %}
 
-{# Can access all parent template variables #}
-{# Harder to debug and reason about #}
+{# ✅ #}
+{% render 'product-details', product: product %}
 ```
 
 #### section
@@ -507,7 +508,7 @@ Strip whitespace using hyphens:
 {% endfor %}
 ```
 
-3. **Prefer `render` over `include`** for better performance and variable scoping
+3. **Use `render`, not `include`** - `include` is deprecated; `render` has better performance and isolated variable scope
 
 4. **Use `liquid` tag** for cleaner multi-statement blocks
 
@@ -524,7 +525,7 @@ Strip whitespace using hyphens:
 
 ## LiquidDoc
 
-Document snippet parameters with structured comments (available since 2024):
+Document snippet parameters with structured comments:
 
 ### Basic usage
 
@@ -600,4 +601,38 @@ Wrap parameter name in square brackets:
 {{ product.metafield.value | default: "Not set" }}
 ```
 
-4. **Enable theme preview console** to see Liquid errors in real-time
+4. **Lint and test from the CLI** - `shopify theme check` analyzes theme code for errors and best practices, and `shopify theme console` starts a Liquid REPL to evaluate expressions against a store
+
+## Strict Liquid Parsing
+
+Since January 13, 2026, Shopify enforces stricter Liquid parsing for all themes and theme app extensions. Files that do not meet the stricter requirements are rewritten automatically, with a comment explaining the change, and new Theme Store and App Store submissions must be strict-parsable. Code that the old parser silently accepted and evaluated incorrectly is now a syntax error.
+
+```liquid
+{# ❌ Logical expression in assign: previously evaluated to false, now a parse error #}
+{% assign x = false or true %}
+
+{# ❌ Filter inside a render tag #}
+{% render 'image', image: image, alt: image.alt | escape %}
+
+{# ✅ Pull the filter into its own variable #}
+{% assign alt_text = image.alt | escape %}
+{% render 'image', image: image, alt: alt_text %}
+
+{# ❌ Conditional expression as a render argument #}
+{% render 'product-card', product: product, show_description: settings.x or settings.y %}
+
+{# ✅ Wrap the render tag with the conditional expression #}
+{% if settings.x or settings.y %}
+  {% render 'product-card', product: product, show_description: true %}
+{% endif %}
+```
+
+Filters are only allowed in variable output, `assign` and `echo`. Migration guide: <https://shopify.dev/docs/storefronts/themes/tools/strict-liquid-migration>.
+
+## Sources (verified 2026-12)
+
+- Every tag heading in this file was checked against `https://shopify.dev/docs/api/liquid/tags/<name>` (page exists; deprecation banner read)
+- <https://shopify.dev/docs/api/liquid/tags/include> — `include` deprecated, replaced by `render`
+- <https://shopify.dev/changelog/posts/liquid-is-getting-faster-and-ready-to-evolve> and <https://shopify.dev/docs/storefronts/themes/tools/strict-liquid-migration> — stricter parsing (January 13, 2026)
+- <https://shopify.dev/docs/api/shopify-cli/theme> — `theme check`, `theme console`
+- Not re-checked in this pass: operators, whitespace control and LiquidDoc details

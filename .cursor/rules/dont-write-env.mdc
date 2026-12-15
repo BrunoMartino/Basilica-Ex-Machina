@@ -1,8 +1,4 @@
 ---
-alwaysApply: true
----
-Do note write .env variables
----
 description: Proibe editar .env; apenas .env.example para variáveis de ambiente documentadas
 alwaysApply: true
 ---

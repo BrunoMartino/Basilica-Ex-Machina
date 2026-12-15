@@ -14,7 +14,7 @@ disable-model-invocation: true
 
 Scaffolds a NestJS API with **Explicit Dependency Architecture**. Do not reinvent choices the user already stated. Do not fork, bypass, or replace Nest DI.
 
-Canonical spec: [CONTEXT.md](CONTEXT.md). Binding rule: `nest-conventions` (kit `.claude/rules/nest-conventions.md` + `.cursor/rules/nest-conventions.mdc`).
+Canonical spec: [CONTEXT.md](CONTEXT.md). Binding rule: `nest-conventions` (kit `.cursor/rules/nest-conventions.mdc`).
 
 ## Step 1 — Ask (only what's missing)
 
@@ -83,10 +83,10 @@ src/
 - Allowed cross-cutting: `ConfigModule.forRoot()`, `ThrottlerModule.forRoot()` + `APP_GUARD`.
 - No barrels that re-export a whole feature.
 
-Install **nest-conventions** into the new project with `alwaysApply: true`:
+Install **nest-conventions** into the new project, **always active** (this host only — Cursor):
 
-- kit `.claude/rules/nest-conventions.md` → `.claude/rules/nest-conventions.md`
-- kit `.cursor/rules/nest-conventions.mdc` → `.cursor/rules/nest-conventions.mdc`
+- Copy kit `.cursor/rules/nest-conventions.mdc` → `.cursor/rules/nest-conventions.mdc`.
+- The kit file ships `alwaysApply: false`: set `alwaysApply: true` in the frontmatter of the **installed copy** (never in the kit file).
 
 If the kit is not in this repo, fetch via `get-my-tools` / raw GitHub `main`.
 

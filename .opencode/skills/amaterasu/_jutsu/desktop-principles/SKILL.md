@@ -10,7 +10,7 @@ Desktop context. Load for macOS, Windows, Linux, web desktop.
 
 ## Hover — mandatory
 
-Every clickable surface needs distinct hover feedback (~100–200ms transition).
+Every clickable surface needs distinct hover feedback (transition duration: the Micro row of the Timing table in `motion-principles`).
 
 ```css
 .button { transition: background 120ms ease-out, transform 120ms ease-out; }
@@ -102,7 +102,7 @@ button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
 ## Subtle animations
 
-Desktop = hours of stare time. Routine UI: opacity/small translate <200ms, no bounce on hover.
+Desktop = hours of stare time. Routine UI: opacity/small translate at the durations of the `motion-principles` Timing table, no bounce on hover.
 
 ```css
 /* BAD */ .card:hover { transform: scale(1.05); transition: 600ms bounce; }

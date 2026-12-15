@@ -18,7 +18,7 @@ GSAP 3.15+. All plugins free in `gsap` npm package since 3.13. React: `@gsap/rea
 | Complex stagger | No | Basic | **Distribution** |
 | Mobile 60fps | Good | Average | **Excellent** |
 | Text split / SVG morph | No | No | **SplitText / MorphSVG** |
-| Bundle size | 0kb | ~30kb | ~25kb |
+| Bundle size | 0kb | see `framer-motion` | ~25kb |
 
 **Rule:** timeline, scroll-link, or distributed stagger → GSAP. Else CSS first.
 

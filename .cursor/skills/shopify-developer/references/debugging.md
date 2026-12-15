@@ -213,20 +213,25 @@ console.log('Products:', data.products);
 {
   "errors": [{
     "message": "Access denied",
-    "extensions": { "code": "UNAUTHENTICATED" }
+    "extensions": { "code": "ACCESS_DENIED" }
   }]
 }
 ```
+
+`ACCESS_DENIED` is the GraphQL equivalent of 401 Unauthorized and can arrive with HTTP 200.
 
 **Fix:** Check access token:
 ```javascript
 // Verify token is valid
 const token = 'shpat_...';
 
-// Check token format (should start with shpat_)
+// Check token format (offline and online access tokens start with shpat_)
 if (!token.startsWith('shpat_')) {
   console.error('Invalid token format');
 }
+
+// Check expiry: expiring offline tokens last one hour (expires_in: 3600).
+// Refresh with the stored refresh token before they expire (see api-admin.md).
 
 // Verify in headers
 headers: {
@@ -265,23 +270,30 @@ query {
 
 **Rate Limit Error:**
 ```javascript
-// Check rate limit header
+// GraphQL throttling arrives in the response body, often with HTTP 200
 const response = await fetch(graphqlEndpoint, options);
+const { errors, extensions } = await response.json();
 
-const rateLimit = response.headers.get('X-Shopify-GraphQL-Admin-Api-Call-Limit');
-console.log('Rate limit:', rateLimit); // "42/50"
+const throttled = errors?.some(error => error.extensions?.code === 'THROTTLED');
+const status = extensions?.cost?.throttleStatus;
+// { maximumAvailable: 2000, currentlyAvailable: 1954, restoreRate: 100 }
 
-if (response.status === 429) {
-  const retryAfter = response.headers.get('Retry-After');
-  console.log(`Rate limited. Retry after ${retryAfter} seconds`);
+if (throttled && status) {
+  const waitSeconds = Math.ceil(
+    (status.maximumAvailable - status.currentlyAvailable) / status.restoreRate
+  );
+  console.log(`Throttled. Retry after about ${waitSeconds} seconds`);
 }
+
+// "exceeds the single query max cost limit (1000)" means the query itself is too
+// expensive: request fewer objects or fields instead of retrying.
 ```
 
-**REST API Errors:**
+**REST API Errors (legacy API - existing integrations only):**
 
 **404 Not Found:**
 ```javascript
-const response = await fetch(`https://${shop}/admin/api/2026-01/products/999999.json`, {
+const response = await fetch(`https://${shop}/admin/api/2026-10/products/999999.json`, {
   headers: { 'X-Shopify-Access-Token': token },
 });
 
@@ -481,47 +493,53 @@ Debug webhook delivery and processing.
 
 **Webhook Not Received:**
 
-Check in Shopify Admin:
+For an app (created in the Dev Dashboard or with Shopify CLI):
 ```
-1. Settings > Notifications > Webhooks
-2. Click webhook
-3. Check "Recent deliveries"
-4. Look for delivery status:
-   - ✅ Success (200 OK)
-   - ❌ Failed (4xx/5xx errors)
+1. Dev Dashboard > Apps > your app > Logs
+2. Filter deliveries by topic, status and shop (past 7 days)
+3. Look for delivery status:
+   - ✅ Success (200-range response)
+   - ❌ Failed (any other response, including 3XX, or a timeout)
+4. Or from the terminal (Shopify CLI 5.2.0+): shopify app logs --type webhook --topic orders/create
 ```
+
+Also check that the subscription exists (app-specific subscriptions: `shopify.app.toml`, deployed with `shopify app deploy`) and that it was not removed: after 8 consecutive failed deliveries, a subscription created through the Admin API is deleted. Webhooks that a merchant created in the Shopify admin are listed under Settings > Notifications > Webhooks.
 
 **Verify Webhook HMAC:**
 ```javascript
 import crypto from 'crypto';
 
-function verifyWebhook(body, hmac, secret) {
-  const hash = crypto
-    .createHmac('sha256', secret)
-    .update(body, 'utf8')
+// rawBody must be the raw request body (a Buffer), not re-serialized JSON
+function verifyWebhook(rawBody, hmacHeader, clientSecret) {
+  const digest = crypto
+    .createHmac('sha256', clientSecret)
+    .update(rawBody)
     .digest('base64');
 
-  return hash === hmac;
+  const calculated = Buffer.from(digest, 'base64');
+  const received = Buffer.from(hmacHeader || '', 'base64');
+
+  return calculated.length === received.length &&
+    crypto.timingSafeEqual(calculated, received);
 }
 
-// Express example
-app.post('/webhooks/orders', (req, res) => {
+// Express example: capture the raw body before any JSON parser runs
+app.post('/webhooks/orders', express.raw({ type: '*/*' }), (req, res) => {
   const hmac = req.headers['x-shopify-hmac-sha256'];
-  const body = JSON.stringify(req.body);
 
-  if (!verifyWebhook(body, hmac, process.env.SHOPIFY_WEBHOOK_SECRET)) {
+  // The key is the app's client secret
+  if (!verifyWebhook(req.body, hmac, process.env.SHOPIFY_API_SECRET)) {
     console.error('Invalid webhook HMAC');
     return res.status(401).send('Unauthorised');
   }
 
   console.log('Webhook verified');
 
-  // Process webhook
-  const order = req.body;
-  console.log('Order:', order.id, order.email);
-
-  // Respond quickly (< 5 seconds)
+  // Respond quickly (< 5 seconds), then process
   res.status(200).send('OK');
+
+  const order = JSON.parse(req.body.toString('utf8'));
+  console.log('Order:', order.id, order.email);
 });
 ```
 
@@ -589,7 +607,7 @@ Fix: API returned HTML error page instead of JSON. Check API endpoint.
 
 ```
 Access denied - check your access scopes
-Fix: App needs additional permissions. Update scopes in Partner Dashboard.
+Fix: App needs additional permissions. Update `scopes` under `[access_scopes]` in shopify.app.toml and deploy (or change them in the Dev Dashboard).
 ```
 
 ```
@@ -616,9 +634,12 @@ Fix: Check API version and field availability in docs.
 **Shopify Tools:**
 ```
 - Theme Preview: Test changes before publishing
-- Theme Inspector: View section data
-- API Explorer: Test GraphQL queries
-- Webhook Logs: Check delivery status
+- shopify theme check: Lint theme code for errors and Liquid best practices
+- shopify theme console: Liquid REPL to evaluate expressions against a store
+- shopify theme profile: Profile the Liquid rendering of a page
+- Shopify Theme Inspector for Chrome: Flame graph of Liquid render profiling data, to find slow Liquid
+- GraphiQL: Test Admin API GraphQL queries (run shopify app dev and press g)
+- Dev Dashboard > Logs (or shopify app logs): Webhook deliveries, API requests, function runs
 ```
 
 **Useful Console Commands:**
@@ -651,3 +672,12 @@ getComputedStyle(element)
 8. **Use browser DevTools** for network debugging
 9. **Check API version** compatibility
 10. **Validate input** before API calls
+
+## Sources (verified 2026-12)
+
+- <https://shopify.dev/docs/api/admin-graphql/latest> — error codes (`THROTTLED`, `ACCESS_DENIED`), HTTP 200 error responses
+- <https://shopify.dev/docs/apps/build/apis/graphql-admin/rate-limits> — `throttleStatus`, single query limit
+- <https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens/offline-access-tokens> — token prefix and lifetime
+- <https://shopify.dev/docs/apps/build/webhooks/subscribe/https> and <https://shopify.dev/docs/apps/build/webhooks/troubleshooting-webhooks> — HMAC verification, timeouts, retries, delivery logs
+- <https://shopify.dev/docs/api/shopify-cli/theme>, <https://shopify.dev/docs/api/shopify-cli/app/app-logs>, <https://shopify.dev/docs/storefronts/themes/tools/theme-inspector> — CLI and profiling tools
+- Not re-checked in this pass: the Liquid, JavaScript, cart and theme-editor debugging sections

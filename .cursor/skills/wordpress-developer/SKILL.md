@@ -4,7 +4,9 @@ description: >-
   Scans a local WordPress theme for the most common WordPress attack surfaces
   and hardens them via theme code: XML-RPC, RSS feeds, comments, reviews, user
   enumeration, REST API exposure, CORS for WP/WooCommerce APIs, version
-  disclosure, security headers, and template escaping. Use when working on a
+  disclosure, security headers, and template escaping. Requires PHP 8.5.13 or
+  newer with at least the WordPress version that goes with it (6.9 on PHP
+  8.5.x, 7.2 on PHP 8.6.x) and refuses to work on older environments. Use when working on a
   WordPress theme, hardening WordPress, or when the user mentions wp
   vulnerabilities, xmlrpc, wp-json, or WooCommerce API security.
 ---
@@ -13,10 +15,26 @@ description: >-
 
 Scan the **local theme** being worked on, report which attack surfaces are open, and mitigate them through theme code (`functions.php` or an `inc/security.php` included by it). Server/`wp-config.php` items are recommendations to report, not silent edits.
 
+## Requirements — checked first, no exceptions
+
+This skill only works on environments running **PHP 8.5.13 or newer** (any later 8.5.x, or 8.6.x and above). Installations below that are not accepted.
+
+| PHP of the environment | Minimum WordPress |
+|------------------------|-------------------|
+| 8.5.13 or a later 8.5.x | 6.9 |
+| 8.6.x | 7.2 |
+
+- Read the PHP version of the environment that **runs the site**, not of the machine the agent happens to be on: `php -r 'echo PHP_VERSION;'` there (container: `docker compose exec <service> php -r 'echo PHP_VERSION;'`; WP-CLI: `wp eval 'echo PHP_VERSION;'`). Pass/fail in one command: `php -r 'exit(version_compare(PHP_VERSION, "8.5.13", ">=") ? 0 : 1);'` (exit 0 = accepted).
+- The version cannot be read → ask the user for it; never assume it.
+- **Below 8.5.13 → stop.** Do not scan, do not write or edit any theme code. Tell the user the PHP version found, that this skill requires PHP 8.5.13 or newer, and that the environment must be upgraded first.
+- WordPress version: `wp core version`, or `$wp_version` in `wp-includes/version.php`. The version cannot be read → ask the user for it; never assume it.
+- **WordPress below the minimum for the installed PHP → stop**, exactly like the PHP floor. Do not scan, do not write or edit any theme code. Tell the user the WordPress and PHP versions found, the minimum WordPress for that PHP (table above), and that WordPress must be upgraded first.
+
 ## Workflow
 
+0. **Check PHP and WordPress** — run the Requirements check above. Anything below PHP 8.5.13, or a WordPress below the minimum for that PHP, ends the skill here.
 1. **Scan** — check the theme (and report site-level gaps) against the checklist below. Search for existing mitigations first (`rg "xmlrpc|rest_authentication|disable_feed" <theme>/`) to avoid duplicates.
-2. **Ask scope** — confirm with the user which surfaces to disable (some sites legitimately need comments, feeds, or reviews).
+2. **Ask scope** — confirm with the user which surfaces to disable (some sites legitimately need comments, feeds, or reviews). In the same question, ask whether the site uses integrations that authenticate with **Application Passwords** (such as the `statera-quaderno` MCP, which requires one in `WP_APP_PASSWORD`, or any other REST client): snippet 10b is applied only when it does not.
 3. **Mitigate** — group all snippets in `inc/security.php`, loaded from `functions.php` with `require_once get_template_directory() . '/inc/security.php';` (child theme: `get_stylesheet_directory()`).
 4. **Verify** — list the URLs/behaviors to test (e.g. `curl -i https://site/xmlrpc.php`, `/?feed=rss2`, `/wp-json/wp/v2/users`).
 5. **Report** — mitigated, skipped by user choice, and out-of-theme recommendations.
@@ -34,12 +52,14 @@ Scan the **local theme** being worked on, report which attack surfaces are open,
 | 7 | CORS on WP REST / WooCommerce API | cross-origin data theft, CSRF-adjacent abuse |
 | 8 | Version disclosure (generator meta, `?ver=` on assets, `readme.html`) | fingerprinting known CVEs |
 | 9 | Missing security headers | clickjacking, MIME sniffing, XSS |
-| 10 | Login exposure (unlimited attempts, verbose errors, application passwords) | credential stuffing |
+| 10 | Login exposure (verbose errors; application passwords when no integration uses them) | credential stuffing |
 | 11 | Theme output escaping/nonces | XSS, CSRF in custom templates and forms |
-| 12 | Emojis/embeds/heartbeat excess | surface + performance |
-| 13 | File editing in admin, debug display, uploads executing PHP, directory listing | RCE / info leak (out-of-theme) |
+| 12 | Emojis, oEmbed discovery, RSD/WLW links | surface + performance |
+| 13 | File editing in admin, debug display, uploads executing PHP, directory listing, unlimited login attempts | RCE / info leak / credential stuffing (out-of-theme) |
 
 ## Mitigation snippets (`inc/security.php`)
+
+One snippet per checklist item, same number: items 1–10 and 12. Item 11 is the code review below; item 13 is out-of-theme (recommendations at the end).
 
 ```php
 <?php
@@ -119,11 +139,13 @@ add_action('send_headers', function () {
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
 });
 
-// 10. Login hardening: generic error, no application passwords
-add_filter('login_errors', fn() => 'Credenciais inválidas.');
+// 10. Login hardening: generic error (translate the message to the site's language)
+add_filter('login_errors', fn() => 'Invalid credentials.');
+// 10b. Application Passwords off — CONDITIONAL: add this line only when the user confirmed that no
+//      integration authenticates with them. Leave it out when one does (e.g. the statera-quaderno MCP).
 add_filter('wp_is_application_passwords_available', '__return_false');
 
-// 12. Emojis, embeds, RSD/WLW links off
+// 12. Emojis, oEmbed discovery, RSD/WLW links off
 remove_action('wp_head', 'print_emoji_detection_script', 7);
 remove_action('wp_print_styles', 'print_emoji_styles');
 remove_action('wp_head', 'wp_oembed_add_discovery_links');

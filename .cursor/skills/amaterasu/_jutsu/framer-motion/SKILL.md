@@ -24,7 +24,7 @@ Peers: `react` / `react-dom` `^18 || ^19`.
 | Gestures (drag/hover) | Native | Draggable plugin | Basic |
 | Scroll-driven | useScroll + useTransform | ScrollTrigger | scroll-timeline |
 | Complex orchestration | Variants | Timeline | @keyframes |
-| Bundle | ~50kb | ~30kb | 0kb |
+| Bundle | ~50kb | see `gsap` | 0kb |
 
 **Rule:** React UI (modals, toasts, reorder, shared layout) → Motion. Cinematic scroll / SVG morph → GSAP.
 

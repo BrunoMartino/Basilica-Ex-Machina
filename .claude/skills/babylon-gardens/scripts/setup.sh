@@ -49,7 +49,7 @@ usage() {
   cat >&2 <<'EOF'
 usage: setup.sh [--plan] [--force] [--git-hooks] [--dir PATH]
   --plan       print what would be installed and written; change nothing
-  --force      overwrite existing gate configs and scripts
+  --force      overwrite existing gate configs and scripts (never quality-baseline.json)
   --git-hooks  run `lefthook install` (pre-commit + pre-push in this repo)
   --dir PATH   target repository (default: current directory)
 EOF
@@ -67,27 +67,47 @@ while [[ $# -gt 0 ]]; do
 done
 
 cd "$ROOT"
+USER_PATH="$PATH"
 export PATH="${BIN_DIR}:${PATH}"
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
 # ------------------------------------------------------------------ stack detection
 
+# A stack is detected from its manifest at the repo root or from a source file that belongs to the repo itself.
+# Agent-kit folders (.claude, .cursor, .opencode) ship their own .php/.go/.py/.js files (skill templates,
+# helper scripts) and never define the stack. Inside a git repo, ignored files do not count either.
+DETECT_EXCLUDE='(^|/)(\.git|\.quality|node_modules|vendor|\.venv|venv|dist|build|coverage|graphify-out|\.claude|\.cursor|\.opencode)/'
+
+# list_src <ext>...: first repo source file with one of the extensions (empty when there is none).
 list_src() {
-  find . \( -path ./.git -o -path ./node_modules -o -path ./vendor -o -path ./.venv -o -path ./venv \
-    -o -path ./.quality -o -path ./graphify-out \) -prune -o -type f \( "$@" \) -print -quit
+  local p_globs=() p_names=() p_ext p_file
+  for p_ext in "$@"; do
+    p_globs+=("*.${p_ext}")
+    p_names+=(-o -name "*.${p_ext}")
+  done
+  if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git ls-files --cached --others --exclude-standard -- "${p_globs[@]}" 2>/dev/null
+  else
+    find . \( -name .git -o -name node_modules -o -name vendor -o -name .venv -o -name venv \) -prune \
+      -o -type f \( "${p_names[@]:1}" \) -print 2>/dev/null | sed 's|^\./||'
+  fi | grep -Ev "$DETECT_EXCLUDE" \
+     | while IFS= read -r p_file; do [[ -f "$p_file" ]] && { echo "$p_file"; break; }; done
 }
 
-has_python() { [[ -f pyproject.toml || -f uv.lock ]] || [[ -n "$(list_src -name '*.py')" ]]; }
-has_go()     { [[ -f go.mod ]] || [[ -n "$(list_src -name '*.go')" ]]; }
-has_js()     { [[ -f package.json ]] || [[ -n "$(list_src -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.jsx')" ]]; }
-has_php()    { [[ -f composer.json ]] || [[ -n "$(list_src -name '*.php')" ]]; }
+has_python() { [[ -f pyproject.toml || -f uv.lock ]] || [[ -n "$(list_src py)" ]]; }
+has_go()     { [[ -f go.mod ]] || [[ -n "$(list_src go)" ]]; }
+has_js()     { [[ -f package.json ]] || [[ -n "$(list_src ts tsx js jsx mjs cjs)" ]]; }
+has_php()    { [[ -f composer.json ]] || [[ -n "$(list_src php)" ]]; }
+# C#: a solution, a project or a source file of the repo's own; bin/ and obj/ are build output.
+has_csharp() { [[ -n "$(DETECT_EXCLUDE="${DETECT_EXCLUDE%)/}|bin|obj)/" list_src sln slnx csproj cs)" ]]; }
 
-GO=0; PY=0; JS=0; PHP=0
+GO=0; PY=0; JS=0; PHP=0; CS=0
 has_go && GO=1
 has_python && PY=1
 has_js && JS=1
 has_php && PHP=1
+has_csharp && CS=1
 
 # ------------------------------------------------------------------ helpers
 
@@ -117,6 +137,22 @@ download() {
   curl -fsSL --retry 2 "$p_url" -o "$p_dest"
 }
 
+# Smoke test of an installed CLI: it runs. `--version` everywhere, except the three Go tools that have no such
+# flag and exit 2 on it: deadcode gets `-h`, gocyclo and gocognit an empty directory to analyse.
+smoke() {
+  local p_bin="$1" p_dir p_rc=0
+  case "$p_bin" in
+    deadcode) "$p_bin" -h ;;
+    gocyclo|gocognit)
+      p_dir="$(mktemp -d)"
+      "$p_bin" "$p_dir" || p_rc=$?
+      rmdir "$p_dir"
+      return "$p_rc"
+      ;;
+    *) "$p_bin" --version ;;
+  esac
+}
+
 # Planned or real install of one CLI: install_cli <bin> <description> <function>
 install_cli() {
   local p_bin="$1" p_desc="$2" p_fn="$3"
@@ -131,8 +167,8 @@ install_cli() {
   echo "installing ${p_bin} (${p_desc})"
   if ! "$p_fn"; then
     fail "failed to install ${p_bin}"
-  elif ! "$p_bin" --version >/dev/null 2>&1; then
-    fail "${p_bin} installed but does not run: $("$p_bin" --version 2>&1 | tail -n 3 | tr '\n' ' ')"
+  elif ! smoke "$p_bin" >/dev/null 2>&1; then
+    fail "${p_bin} installed but does not run: $(smoke "$p_bin" 2>&1 | tail -n 3 | tr '\n' ' ')"
   fi
 }
 
@@ -325,6 +361,16 @@ first_existing() {
   return 1
 }
 
+# kept_config <setup-name> <note> <alternative>...: skip reason when SETUP's own file is absent and the repo
+# already has one of the alternatives; run.sh (and lefthook.yml) then use that one.
+kept_config() {
+  local p_own="$1" p_note="$2" p_alt
+  shift 2
+  [[ -e "$p_own" ]] && return 0
+  p_alt="$(first_existing "$@")" || return 0
+  echo "${p_alt} exists; ${p_note}"
+}
+
 pyproject_has() { [[ -f pyproject.toml ]] && grep -q "^\[$1\]" pyproject.toml; }
 
 ensure_gitignore() {
@@ -342,10 +388,15 @@ ensure_gitignore() {
 
 # ------------------------------------------------------------------ run
 
-mkdir -p "$BIN_DIR"
+[[ $PLAN -eq 1 ]] || mkdir -p "$BIN_DIR"
 [[ $PLAN -eq 1 ]] && echo "babylon-gardens SETUP plan for ${ROOT} (nothing will change)"
-echo "stack: go=${GO} python=${PY} js/ts=${JS} php=${PHP}"
+echo "stack: go=${GO} python=${PY} js/ts=${JS} php=${PHP} csharp=${CS}"
 echo "CLIs -> ${BIN_DIR}:"
+
+# Semgrep and jscpd run on every stack and are installed with uv and npm: say so up front, plan included,
+# instead of approving a plan that cannot be applied.
+have semgrep || have uv || fail "uv not found: Semgrep (security stage, every stack) is installed with \`uv tool\`; runtimes are never installed by SETUP"
+have jscpd || have npm || fail "node/npm not found: jscpd (duplication stage, every stack) is installed with \`npm -g\`; runtimes are never installed by SETUP"
 
 install_cli lefthook "Lefthook ${LEFTHOOK_VERSION} (release binary)" install_lefthook
 install_cli gitleaks "Gitleaks ${GITLEAKS_VERSION} (release binary)" install_gitleaks
@@ -382,8 +433,14 @@ if [[ $PHP -eq 1 ]]; then
   install_cli phpmd "PHPMD ${PHPMD_VERSION} (isolated composer project)" i_phpmd
 fi
 
+if [[ $CS -eq 1 ]]; then
+  # No machine-level CLI: format, build, package audit and tests all ship with the .NET SDK.
+  have dotnet || fail "dotnet not found: install the .NET SDK (runtimes are never installed by SETUP)"
+fi
+
 echo "repo files:"
-write_file "${TEMPLATE_DIR}/quality-baseline.json" quality-baseline.json
+# The baseline holds the repo's own thresholds, Semgrep rulesets and test commands: --force never resets it.
+write_file "${TEMPLATE_DIR}/quality-baseline.json" quality-baseline.json "$([[ -e quality-baseline.json ]] && echo 'exists; never overwritten, thresholds are read from it' || true)"
 write_file "${TEMPLATE_DIR}/scripts/quality/run.sh" scripts/quality/run.sh
 write_file "${TEMPLATE_DIR}/scripts/quality/aggregate.sh" scripts/quality/aggregate.sh
 write_file "${TEMPLATE_DIR}/lefthook.yml" lefthook.yml "$(first_existing lefthook.yaml .lefthook.yml .lefthook.yaml >/dev/null && echo 'another lefthook config exists; merge jobs by hand' || true)"
@@ -397,13 +454,18 @@ if [[ $PY -eq 1 ]]; then
 fi
 if [[ $JS -eq 1 ]]; then
   write_file "${TEMPLATE_DIR}/biome.json" biome.json "$(first_existing biome.jsonc >/dev/null && echo 'biome.jsonc exists' || true)"
-  write_file "${TEMPLATE_DIR}/oxlintrc.json" .oxlintrc.json "$(first_existing .oxlintrc.jsonc oxlint.config.ts >/dev/null && echo 'another oxlint config exists; merge the complexity rules by hand' || true)"
+  write_file "${TEMPLATE_DIR}/oxlintrc.json" .oxlintrc.json "$(kept_config .oxlintrc.json 'the Quality Run uses it: it must carry the eslint/complexity and sonarjs/cognitive-complexity rules (see the skill template)' .oxlintrc.jsonc oxlint.config.ts)"
 fi
 if [[ $PHP -eq 1 ]]; then
-  write_file "${TEMPLATE_DIR}/php-cs-fixer.dist.php" .php-cs-fixer.dist.php "$(first_existing .php-cs-fixer.php >/dev/null && echo '.php-cs-fixer.php exists; point run.sh at it' || true)"
+  write_file "${TEMPLATE_DIR}/php-cs-fixer.dist.php" .php-cs-fixer.dist.php "$(kept_config .php-cs-fixer.dist.php 'the Quality Run and pre-commit use it' .php-cs-fixer.php)"
   write_file "${TEMPLATE_DIR}/phpstan.neon" phpstan.neon "$(first_existing phpstan.neon.dist phpstan.dist.neon >/dev/null && echo 'phpstan dist config exists' || true)"
   write_file "${TEMPLATE_DIR}/phan-config.php" .phan/config.php
   write_file "${TEMPLATE_DIR}/phpmd.xml" phpmd.xml
+fi
+if [[ $CS -eq 1 ]]; then
+  write_file "${TEMPLATE_DIR}/scripts/quality/dotnet/quality-gate.props" scripts/quality/dotnet/quality-gate.props
+  write_file "${TEMPLATE_DIR}/scripts/quality/dotnet/quality-gate.globalconfig" scripts/quality/dotnet/quality-gate.globalconfig
+  write_file "${TEMPLATE_DIR}/scripts/quality/dotnet/CodeMetricsConfig.txt" scripts/quality/dotnet/CodeMetricsConfig.txt
 fi
 
 if [[ $GIT_HOOKS -eq 1 ]]; then
@@ -416,7 +478,7 @@ if [[ $GIT_HOOKS -eq 1 ]]; then
   fi
 fi
 
-case ":${PATH}:" in
+case ":${USER_PATH}:" in
   *":${BIN_DIR}:"*) ;;
   *) echo "warning: add ${BIN_DIR} to PATH" ;;
 esac

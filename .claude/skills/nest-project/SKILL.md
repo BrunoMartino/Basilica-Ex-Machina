@@ -14,7 +14,7 @@ disable-model-invocation: true
 
 Scaffolds a NestJS API with **Explicit Dependency Architecture**. Do not reinvent choices the user already stated. Do not fork, bypass, or replace Nest DI.
 
-Canonical spec: [CONTEXT.md](CONTEXT.md). Binding rule: `nest-conventions` (kit `.claude/rules/nest-conventions.md` + `.cursor/rules/nest-conventions.mdc`).
+Canonical spec: [CONTEXT.md](CONTEXT.md). Binding rule: `nest-conventions` (kit `.claude/rules/nest-conventions.md`).
 
 ## Step 1 — Ask (only what's missing)
 
@@ -83,10 +83,10 @@ src/
 - Allowed cross-cutting: `ConfigModule.forRoot()`, `ThrottlerModule.forRoot()` + `APP_GUARD`.
 - No barrels that re-export a whole feature.
 
-Install **nest-conventions** into the new project with `alwaysApply: true`:
+Install **nest-conventions** into the new project, **always active** (this host only — Claude Code):
 
-- kit `.claude/rules/nest-conventions.md` → `.claude/rules/nest-conventions.md`
-- kit `.cursor/rules/nest-conventions.mdc` → `.cursor/rules/nest-conventions.mdc`
+- Copy kit `.claude/rules/nest-conventions.md` → `.claude/rules/nest-conventions.md`.
+- Claude Code loads every `.claude/rules/*.md` that has no `paths:` key in its frontmatter in every session, and ignores `alwaysApply`: keep the installed copy without `paths:`.
 
 If the kit is not in this repo, fetch via `get-my-tools` / raw GitHub `main`.
 

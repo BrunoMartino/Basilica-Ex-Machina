@@ -19,6 +19,12 @@
 		"**/dist/**",
 		"**/build/**",
 		"**/coverage/**",
-		"**/.quality/**"
+		"**/.quality/**",
+		"**/.venv/**",
+		"**/venv/**",
+		"**/graphify-out/**",
+		"**/.claude/**",
+		"**/.cursor/**",
+		"**/.opencode/**"
 	]
 }

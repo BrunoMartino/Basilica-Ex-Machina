@@ -12,6 +12,7 @@ Testes já presentes no repositório **não podem ser removidos nem alterados** 
 
 - Só pode tocar em testes existentes se o utilizador **pedir explicitamente** na conversa atual (ex.: "remove este teste", "atualiza o assert em X").
 - Criar ficheiros ou suites de teste **novos** continua permitido.
+- **Agente `ingegnere` (exceção limitada)**: pode **remover** — nunca editar — apenas (a) testes listados em `especs/tdd/obsolete-tests.md` e (b) testes de código que o próprio Ingegnere removeu. Cada remoção é registada em `especs/ingegnere/removed.md` (caminho, nome do teste, motivo, evidência). Qualquer outro teste que lhe pareça obsoleto é apenas reportado ao utilizador, para remoção manual. Nenhum outro agente ou sub-agente tem esta exceção.
 
 ## Exemplo
 

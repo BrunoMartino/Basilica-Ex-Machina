@@ -11,7 +11,7 @@ disable-model-invocation: true
 
 # Django Project
 
-Scaffolds a Django project. Requires Python 3.11+ (verify; ask before installing system packages). Prefer `uv` for env management, fallback `python3 -m venv`.
+Scaffolds a Django project. Requires Python 3.11+ (verify; ask before installing system packages). `uv` is required (`uv --version`; missing → tell the user to install it and stop): every command below runs through `uv run`, so no virtualenv is activated by hand.
 
 ## Step 1 — Ask (only what's missing)
 
@@ -24,7 +24,7 @@ Single AskQuestion call:
 ## Step 2 — Install
 
 ```bash
-uv init <name> && cd <name>          # or: python3 -m venv .venv && source .venv/bin/activate
+uv init <name> && cd <name>
 uv add django pydantic sqlalchemy
 uv add --dev pytest pytest-django
 # API shape:
@@ -33,7 +33,7 @@ uv add djangorestframework django-cors-headers
 uv add pandas numpy
 # postgres:
 uv add "psycopg[binary]"
-django-admin startproject config .
+uv run django-admin startproject config .
 ```
 
 Vue shape: scaffold frontend separately (`npm create vue@latest frontend`), served by Vite dev server in dev and built into Django staticfiles (or reverse-proxied) in prod. Django keeps templates only as the app shell.
@@ -42,7 +42,7 @@ Vue shape: scaffold frontend separately (`npm create vue@latest frontend`), serv
 
 This stack deliberately replaces two Django defaults — apply consistently:
 
-- **SQLAlchemy as ORM**: create `db/engine.py` (engine + `sessionmaker` from `DATABASE_URL`) and `db/models.py` (Declarative Base). Use Alembic for migrations (`uv add alembic && alembic init migrations`). Django's ORM stays only for `django.contrib` internals (auth/admin/sessions) on the same database.
+- **SQLAlchemy as ORM**: create `db/engine.py` (engine + `sessionmaker` from `DATABASE_URL`) and `db/models.py` (Declarative Base). Use Alembic for migrations (`uv add alembic && uv run alembic init migrations`). Django's ORM stays only for `django.contrib` internals (auth/admin/sessions) on the same database.
 - **Pydantic for object typing**: request/response and service-layer objects are Pydantic models (`schemas/`). In DRF views, validate payloads with Pydantic schemas and return `.model_dump()`; keep serializers thin or skip them where Pydantic covers the contract.
 
 ## Step 4 — Settings baseline
@@ -65,4 +65,4 @@ Seed one passing test (health endpoint via `client`), plus a unit test slot for 
 
 ## Step 6 — Verify & report
 
-Run `python manage.py check`, `pytest`. Report: shape chosen, packages, SQLAlchemy/Alembic wiring, pandas included or not, test result.
+Run `uv run python manage.py check`, `uv run pytest`. Report: shape chosen, packages, SQLAlchemy/Alembic wiring, pandas included or not, test result.

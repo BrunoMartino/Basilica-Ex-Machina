@@ -13,6 +13,8 @@ var skipDirs = map[string]bool{
 	".svelte-kit": true, ".astro": true, "dist": true, "build": true, "out": true,
 	"coverage": true, "vendor": true, ".venv": true, "__pycache__": true, ".turbo": true,
 	".cache": true, "storybook-static": true, ".vercel": true, "ios": true, "android": true,
+	// Agent-kit folders ship their own CSS/JS (templates, viewers): never the project's.
+	".claude": true, ".cursor": true, ".opencode": true,
 }
 
 var rootCandidates = []string{"src", "app", "pages", "components", "layouts", "lib", "islands", "features", "widgets"}

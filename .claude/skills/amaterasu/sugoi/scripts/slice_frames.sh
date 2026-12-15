@@ -23,7 +23,9 @@ N=$(ls "$OUT/desktop" | wc -l | tr -d ' ')
 FIRST="$OUT/desktop/f_0001.$EXT"
 W=$(ffprobe -v error -select_streams v:0 -show_entries stream=width  -of csv=p=0 "$FIRST")
 H=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$FIRST")
-REL="${OUT#*/site/}"; [ "$REL" = "$OUT" ] && REL="assets/frames"
+# Path as config.js sees it: relative to the site/ folder that holds OUT, whether OUT came relative or absolute.
+OUT_ABS="$(cd "$OUT" && pwd)"
+REL="${OUT_ABS##*/site/}"; [ "$REL" = "$OUT_ABS" ] && REL="assets/frames"
 
 cat > "$OUT/frames.json" <<JSON
 { "total": $N, "width": $W, "height": $H,

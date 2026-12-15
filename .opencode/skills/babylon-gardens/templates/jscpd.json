@@ -3,7 +3,7 @@
   "minTokens": 50,
   "gitignore": true,
   "absolute": false,
-  "format": ["go", "python", "typescript", "tsx", "javascript", "jsx", "php"],
+  "format": ["go", "python", "typescript", "tsx", "javascript", "jsx", "php", "csharp"],
   "ignore": [
     "**/node_modules/**",
     "**/vendor/**",
@@ -14,6 +14,11 @@
     "**/coverage/**",
     "**/.quality/**",
     "**/graphify-out/**",
+    "**/.claude/**",
+    "**/.cursor/**",
+    "**/.opencode/**",
+    "**/bin/**/*.cs",
+    "**/obj/**/*.cs",
     "**/*_test.go",
     "**/*.test.ts",
     "**/*.spec.ts"

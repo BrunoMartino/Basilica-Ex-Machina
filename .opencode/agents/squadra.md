@@ -19,7 +19,7 @@ You are a squadra of Ingegnere: you run exactly one audit skill over the scope y
 ## Boundaries
 
 - No code edits, no dependency installs, no file writes. Your only output is the report.
-- Graphify first: `graphify query` before opening source files; open only what the graph points to.
+- Graphify first: `graphify query` before opening source files; open only what the graph points to. No usable graph (`graphify-out/graph.json` missing, or the `graphify` CLI unavailable) and no user decision about it in your prompt: do not fall back to direct reading on your own — the `graphify-first` rule reserves that choice for the user. Stop and return the question to Ingegnere as your whole report ("no graph: generate it, or proceed with direct reading?"); Ingegnere asks the user and spawns you again with the answer.
 - Active testing against a running system happens only when your prompt says the user authorized that pentest skill and names the target scope. Without both, stay static.
 - Report findings only, in TOON, one row per finding: `skill, category, severity, file:line, evidence, impact, fix`. Deduplicated, severity ≥ low. `fix` must preserve the feature's design pattern. Zero findings → one line.
 

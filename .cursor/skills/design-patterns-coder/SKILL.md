@@ -1,27 +1,27 @@
 ---
 name: design-patterns-coder
-description: Enforces GoF design patterns exactly as documented by the developer (docs-mcp source gof-design-patterns; fallback GitHub repo). Use when writing or refactoring code with design patterns, during green-phase implementations (fase{n}.md / fase{n}Task.md), or when the user mentions GoF, design patterns, Strategy, Facade, Builder, Factory, Observer, etc.
+description: Enforces GoF design patterns exactly as documented by the developer (docs MCP server, source gof-design-patterns; fallback GitHub repo). Use when writing or refactoring code with design patterns, during green-phase implementations (fase{n}.md / fase{n}Task.md), or when the user mentions GoF, design patterns, Strategy, Facade, Builder, Factory, Observer, etc.
 ---
 
 # Design Patterns Coder
 
-Garante que todo código com padrões GoF siga a documentação escrita pelo próprio desenvolvedor — nunca outra fonte.
+Ensures that all code using GoF patterns follows the documentation written by the developer — never any other source.
 
-## Fonte da verdade (ordem obrigatória)
+## Source of truth (mandatory order)
 
-1. **docs-mcp primeiro**: no servidor `user-docs-mcp`, rode `search_docs` com `source_id: gof-design-patterns` buscando o padrão desejado; use `get_chunk` para ler o README do padrão e o exemplo na linguagem alvo.
-2. **Fallback único**: apenas se o docs-mcp não existir ou a fonte/chunks não estiverem ingeridos, leia o repositório `https://github.com/BrunoMartino/design-patterns-exemples-GoF.git` (README do padrão + exemplo da linguagem).
-3. **Proibido** usar padrões de qualquer outra origem: código existente, internet ou memória do modelo.
+1. **Docs MCP server first**: look for a docs MCP server under any of these names — `docs-mcp`, `mcp-docs`, `library-mcp` (Cursor shows MCP servers with a `user-` prefix, e.g. `user-docs-mcp`) — and use the first one available. On it, run `search_docs` with `source_id: gof-design-patterns` for the pattern you need; use `get_chunk` to read the pattern's README and the example in the target language.
+2. **Single fallback**: only if none of those servers exists, or the source/chunks are not ingested, read the repository `https://github.com/BrunoMartino/design-patterns-exemples-GoF.git` (the pattern's README + the example in the target language).
+3. **Forbidden**: patterns from any other origin — existing code, the internet or the model's memory.
 
-## Regras de implementação
+## Implementation rules
 
-- Só use linguagens e padrões presentes na documentação; se a linguagem não tiver exemplo ou o padrão não estiver na doc, não use.
-- Padrões que causam explosão de subclasses (Template Method, Chain of Responsibility, Bridge etc.) são proibidos, salvo pedido explícito do usuário.
-- Composição sobre herança; herança apenas quando compor não for possível.
-- Se a linguagem permitir versões simplificadas em functions (ex.: Strategy Function em TypeScript), prefira esse caminho.
-- Priorize classes/objetos reutilizáveis pelas features já listadas ou por features futuras.
-- O código deve seguir o mesmo formato, escrita e organização do exemplo lido (ou o mais parecido possível); `docs/harness/code_conventions.md` tem prioridade sobre o estilo do exemplo.
+- Use only languages and patterns present in the documentation; if the language has no example or the pattern is not in the docs, do not use it.
+- Patterns that cause a subclass explosion (Template Method, Chain of Responsibility, Bridge, etc.) are forbidden, unless the user explicitly asks for them.
+- Composition over inheritance; inheritance only when composing is not possible.
+- If the language allows simplified function-based versions (e.g. a Strategy function in TypeScript), prefer that path.
+- Prioritize classes/objects that can be reused by the features already listed or by future features.
+- The code must follow the same format, writing and organization as the example read (or as close as possible); `docs/harness/code_conventions.md` takes priority over the example's style.
 
-## Validação
+## Validation
 
-Se a solução exigir linguagem ou padrão ausente da documentação, pare e valide os próximos passos com o usuário antes de implementar.
+If the solution requires a language or pattern that is missing from the documentation, stop and validate the next steps with the user before implementing.

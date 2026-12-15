@@ -616,7 +616,7 @@ The gate is `babylon-gardens`; every stage must be green before a push. Go toolc
 | Duplication | `jscpd` |
 | Tests | `go test ./...` (or `test_commands.go` in `quality-baseline.json`) |
 
-Thresholds (copied into `quality-baseline.json` by SETUP; the harness wins over the skill defaults):
+Thresholds (the harness wins over the skill defaults). SETUP never reads `docs/harness/`: it writes `quality-baseline.json` with the skill defaults when the file does not exist, and never overwrites it. Values that differ from those defaults are copied from this document into `quality-baseline.json` by the user, or by Ingegnere with the user's approval, and SETUP is re-run with `--force` so the tool configs follow:
 
 - Cyclomatic complexity ≤ 10 per function; cognitive complexity ≤ 15 per function.
 - Duplication ≤ 3% of the codebase.

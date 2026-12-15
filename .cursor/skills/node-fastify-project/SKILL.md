@@ -1,10 +1,10 @@
 ---
 name: node-fastify-project
 description: >-
-  Scaffolds a Node.js + Fastify + TypeScript development environment via npm
+  Scaffolds a Node.js + Fastify + TypeScript (ESM) development environment via npm
   or bun (asks the user), with Zod validation (fastify-type-provider-zod),
   Prisma or Drizzle ORM (asks the user), response-delivery optimization
-  (@fastify/compress, worker threads/cluster), and Jest for automated tests.
+  (@fastify/compress, worker threads/cluster), and Vitest for automated tests.
   Use when the user asks to create or bootstrap a Fastify project or API.
 disable-model-invocation: true
 ---
@@ -23,13 +23,31 @@ Single AskQuestion call:
 
 ## Step 2 — Install
 
-Base (adapt `npm i` ↔ `bun add`):
+Base (adapt `npm i` ↔ `bun add`); `npm pkg set type=module` writes `"type": "module"` into `package.json`:
 
 ```bash
 npm init -y
+npm pkg set type=module
 npm i fastify zod fastify-type-provider-zod @fastify/helmet @fastify/cors @fastify/compress @fastify/rate-limit
-npm i -D typescript tsx @types/node jest ts-jest @types/jest
-npx tsc --init --rootDir src --outDir dist --strict true --esModuleInterop true
+npm i -D typescript tsx vitest @types/node
+```
+
+Do not run `tsc --init` — what it writes changes between TypeScript versions. Write `tsconfig.json`:
+
+```json
+{
+  "compilerOptions": {
+    "target": "es2023",
+    "module": "nodenext",
+    "rootDir": "src",
+    "outDir": "dist",
+    "types": ["node"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true
+  },
+  "include": ["src"]
+}
 ```
 
 ORM (per answer):
@@ -48,19 +66,19 @@ Parallelism (per answer): `npm i piscina`; cluster needs no lib (`node:cluster` 
 ```
 src/
 ├── app.ts            # buildApp(): registers plugins + routes (exported for tests)
+├── app.test.ts       # tests sit beside the code: src/**/*.test.ts
 ├── server.ts         # listen (+ optional cluster bootstrap)
 ├── routes/
 ├── services/
 ├── schemas/          # zod schemas
 └── workers/          # piscina tasks, if chosen
-tests/
 ```
 
 `app.ts` core:
 
 ```typescript
 import Fastify from "fastify";
-import { serializerCompiler, validatorCompiler, ZodTypeProvider } from "fastify-type-provider-zod";
+import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 
 export function buildApp() {
   const app = Fastify({ logger: true }).withTypeProvider<ZodTypeProvider>();
@@ -71,18 +89,38 @@ export function buildApp() {
   app.register(import("@fastify/compress"));
   app.register(import("@fastify/rate-limit"), { max: 100, timeWindow: "1 minute" });
   // register routes with zod schemas: { schema: { body: myZodSchema } }
+  app.get("/health", async () => ({ status: "ok" }));
   return app;
 }
 ```
 
-Routes declare `schema.body/querystring/params/response` with Zod — Fastify then validates **and** serializes fast. Update `.env.example` (never `.env`) with `PORT` and `DATABASE_URL` placeholders.
+Routes declare `schema.body/querystring/params/response` with Zod — Fastify then validates **and** serializes fast. The project is ESM (`"type": "module"` + `module: nodenext`): every relative import carries the `.js` extension, in sources and tests alike (`import { buildApp } from "./app.js"`). Update `.env.example` (never `.env`) with `PORT` and `DATABASE_URL` placeholders.
 
-Scripts: `"dev": "tsx watch src/server.ts"`, `"build": "tsc"`, `"start": "node dist/server.js"`, `"test": "jest"`.
+Scripts: `"dev": "tsx watch src/server.ts"`, `"build": "tsc -p tsconfig.build.json"`, `"start": "node dist/server.js"`, `"test": "vitest run"`.
 
-## Step 4 — Jest
+Tests live under `src/` as `*.test.ts` (inside `rootDir`, so `tsc` accepts them); `tsconfig.build.json` keeps them out of `dist/`:
 
-`jest.config.js`: preset `ts-jest`, testEnvironment `node`. Integration tests use `buildApp()` + `app.inject()` (no real port needed). Seed one passing test for `GET /health`; feature work follows the [`tester`](../tester/SKILL.md) skill (Red/Green).
+```json
+{
+  "extends": "./tsconfig.json",
+  "exclude": ["src/**/*.test.ts"]
+}
+```
+
+## Step 4 — Vitest
+
+`vitest.config.ts` at the project root:
+
+```typescript
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: { environment: "node", include: ["src/**/*.test.ts"] },
+});
+```
+
+Test files import `describe` / `it` / `expect` from `vitest` (no globals). Integration tests use `buildApp()` + `app.inject()` (no real port needed). Seed one passing test for `GET /health` (`src/app.test.ts`); feature work follows the [`tester`](../tester/SKILL.md) skill (Red/Green).
 
 ## Step 5 — Verify & report
 
-Run `npm run dev` and `npm test`. Report: manager/ORM chosen, packages installed, structure created, test result.
+Run `npm run dev` (health check responds), `npm test` and `npm run build` (it must pass and leave no `*.test.*` file under `dist/`). Report: manager/ORM chosen, packages installed, structure created, test result.

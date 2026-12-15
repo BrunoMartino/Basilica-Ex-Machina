@@ -11,7 +11,7 @@ disable-model-invocation: true
 
 # Django + FastAPI Project
 
-Hybrid: Django provides admin/auth/apps; **FastAPI serves the API** on the same ASGI process. Requires Python 3.11+. Prefer `uv`, fallback venv.
+Hybrid: Django provides admin/auth/apps; **FastAPI serves the API** on the same ASGI process. Requires Python 3.11+. `uv` is required (`uv --version`; missing → tell the user to install it and stop): every command below runs through `uv run`, so no virtualenv is activated by hand.
 
 ## Step 1 — Ask (only what's missing)
 
@@ -30,7 +30,7 @@ uv add --dev pytest pytest-django httpx
 uv add pandas numpy
 # postgres:
 uv add "psycopg[binary]"
-django-admin startproject config .
+uv run django-admin startproject config .
 ```
 
 ## Step 3 — Mount FastAPI beside Django (ASGI)
@@ -57,7 +57,7 @@ application = Starlette(routes=[
 
 `api/main.py`: `api = FastAPI(title="<name>")`; add CORS middleware with an explicit **allowlist**; routers under `api/routers/`.
 
-Run with `uvicorn config.asgi:application --reload`.
+Run with `uv run uvicorn config.asgi:application --reload`.
 
 ## Step 4 — Data layer
 
@@ -76,4 +76,4 @@ Seed one passing health test; feature work follows the [`tester`](../tester/SKIL
 
 ## Step 6 — Verify & report
 
-Run `python manage.py check`, `pytest`, and boot uvicorn once (docs reachable at `/api/docs`). Update `.env.example` (never `.env`) with `SECRET_KEY`, `DEBUG`, `DATABASE_URL`. Report: packages, mount layout, pandas included or not, test result.
+Run `uv run python manage.py check`, `uv run pytest`, and boot uvicorn once (docs reachable at `/api/docs`). Update `.env.example` (never `.env`) with `SECRET_KEY`, `DEBUG`, `DATABASE_URL`. Report: packages, mount layout, pandas included or not, test result.

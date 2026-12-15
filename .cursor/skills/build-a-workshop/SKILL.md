@@ -45,29 +45,40 @@ Adding a workshop later = one row. Do not invent workshops. Do not fetch a repo 
    update: no question — the agents already connected
 8. If any agent was picked / already connected: node scripts/install-hooks.mjs <those agents>
 9. install only: herdr-app do layout.switch --name <layout>
-10. One-line summary: mode (installed | updated), workshop id, repo, Herdr home, bridge agents connected
+10. One-line summary: mode (installed | updated), workshop id, repo, Herdr home (native or Windows via WSL), bridge agents connected
 ```
 
 ### 2. Preflight
 
-- Herdr home = `$HERDR_APP_HOME`, else `~/.config/herdr-app`. Missing → stop and report; do not create it.
-- `herdr-app --version` must be at or above the row's min version. Missing or older → stop and report; do not install or upgrade Herdr.
+Resolve `HERDR` (the binary) and `HOME_H` (the Herdr home) in this order and stop at the first hit:
+
+| # | Where | `HERDR` | `HOME_H` |
+|---|-------|---------|----------|
+| 1 | Native (Linux/macOS/Windows) | `herdr-app` on PATH | `$HERDR_APP_HOME`, else `~/.config/herdr-app` |
+| 2 | WSL with Herdr installed on Windows (`/proc/version` contains `microsoft`) | `/mnt/c/Users/<win-user>/AppData/Local/Programs/herdr-app/herdr-app.exe` | `/mnt/c/Users/<win-user>/.config/herdr-app` |
+
+- `<win-user>`: `cmd.exe /c 'echo %USERNAME%' 2>/dev/null | tr -d '\r'`. If that returns nothing, fall back to the only folder under `/mnt/c/Users/*/AppData/Local/Programs/herdr-app/`.
+- WSL + Windows Herdr: export `HERDR_APP_HOME=$HOME_H` for steps 5 and 8. Run `"$HERDR"` from a Windows directory (`cd /mnt/c/Users/<win-user>`) and pass Windows paths to `check` (`wslpath -w "$HOME_H/mods/<layout>"`). The hook bridge stays on the WSL agents (`~/.claude`, `~/.cursor`, `~/.codex` in WSL); its command runs `node` on the mod script under `/mnt/c/...`, which works without extra setup.
+- No row matches, or `HOME_H` is missing → stop and report; do not create it.
+- `"$HERDR" --version` must be at or above the row's min version. Older → stop and report; do not install or upgrade Herdr.
 - `node` is required only for step 8. Missing → skip steps 7 and 8 and say so.
+- Every later step uses `"$HERDR"` and `HOME_H` in place of `herdr-app` and `<herdr home>`.
 
 ### 3. Detect an existing install
 
 A workshop is **already installed** in a Herdr home when any of these exists there: `mods/<layout>/mod.json`, `layouts/<layout>.json`, `themes/<layout>.json`.
 
-Look in the Herdr home resolved in the preflight.
+Look in `HOME_H` and in the home of every other preflight row, including rows that were not resolved (under WSL: both the native home and the Windows one).
 
 | Found | Mode |
 |-------|------|
 | Nowhere | **install** |
-| In the Herdr home | **update** — same home, same files, in place |
+| In `HOME_H` | **update** — same home, same files, in place |
+| Only in another row's home | One AskQuestion: which home is the live one. That home → **update** there (it becomes `HOME_H`; re-resolve `HERDR` and re-check the min version). The resolved `HOME_H` → **install** there and report the leftover copy; do not delete it. |
 
 An agent is **already connected** when its bridge file (table in 7–8) contains `mods/<layout>/hook/`.
 
-Update mode never creates a second copy: no other Herdr home, no other layout name, no `layout.clone`, no hand-made backup of the workshop's files. Both scripts write to the Herdr home resolved in the preflight.
+Update mode never creates a second copy: no other Herdr home, no other layout name, no `layout.clone`, no hand-made backup of the workshop's files. Export `HERDR_APP_HOME=$HOME_H` for steps 5 and 8 so both scripts write to the detected home.
 
 ### 5. Install
 
@@ -104,7 +115,7 @@ Install mode only: `herdr-app do layout.switch --name <layout>`. The previous la
 Only when the user asks:
 
 ```
-1. node scripts/install-hooks.mjs --remove   (from a fresh clone)
+1. node scripts/install-hooks.mjs --remove   (from a fresh clone; same HERDR_APP_HOME as the install)
 2. Delete from the Herdr home: layouts/<layout>.json, layouts/<layout>.png, mods/<layout>/, themes/<layout>.json
 ```
 

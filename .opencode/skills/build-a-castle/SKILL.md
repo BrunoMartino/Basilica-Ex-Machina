@@ -3,7 +3,7 @@ name: build-a-castle
 description: >-
   Installs the Ingeniarius-Castellorum Coolify v4 MCP locally from
   github.com/BrunoMartino/Ingeniarius-Castellorum: clones, builds coolify-mcp,
-  registers it in project .mcp.json for Claude Code, then prints the .env
+  registers it in project .opencode/opencode.jsonc for OpenCode, then prints the .env
   variables the user must fill to operate Coolify. Use when the user asks to
   install Coolify MCP, build-a-castle, Ingeniarius-Castellorum, or coolify-mcp.
 disable-model-invocation: true
@@ -11,7 +11,7 @@ disable-model-invocation: true
 
 # Build a Castle
 
-Installs [Ingeniarius-Castellorum](https://github.com/BrunoMartino/Ingeniarius-Castellorum) locally and wires it as a Claude Code MCP. **Does not** write Coolify secrets into any project `.env` — only into the MCP clone’s own `.env` as an empty template from `.env.example`. Secrets are filled by the user.
+Installs [Ingeniarius-Castellorum](https://github.com/BrunoMartino/Ingeniarius-Castellorum) locally and wires it as an OpenCode MCP. **Does not** write Coolify secrets into any project `.env` — only into the MCP clone’s own `.env` as an empty template from `.env.example`. Secrets are filled by the user.
 
 Upstream README is source of truth if steps diverge: follow it.
 
@@ -49,26 +49,29 @@ Alternative entrypoint: `ingeniarius-castellorum.sh` in the clone root (builds o
 
 Resolve **absolute** paths for binary and `.env`.
 
-## Step 5 — Register Claude Code MCP
+## Step 5 — Register OpenCode MCP
 
-Create or merge into **project root** `.mcp.json` (do not clobber other servers). Ensure `.mcp.json` is gitignored if it will ever hold secrets; with `DOTENV_PATH` only, secrets stay in the clone `.env`.
+Merge into the **project** config `.opencode/opencode.jsonc` (if the project keeps its OpenCode config in a root `opencode.json` / `opencode.jsonc` instead, use that file), under `mcp.servers` — do not clobber other servers or the other keys (`instructions`, ...). This file is versioned: never inline a secret in it; with `DOTENV_PATH` only, secrets stay in the clone `.env`.
 
-```json
+```jsonc
 {
-  "mcpServers": {
-    "ingeniarius-castellorum": {
-      "command": "/ABS/PATH/Ingeniarius-Castellorum/bin/coolify-mcp",
-      "env": {
-        "DOTENV_PATH": "/ABS/PATH/Ingeniarius-Castellorum/.env"
+  "mcp": {
+    "servers": {
+      "ingeniarius-castellorum": {
+        "type": "local",
+        "command": ["/ABS/PATH/Ingeniarius-Castellorum/bin/coolify-mcp"],
+        "environment": {
+          "DOTENV_PATH": "/ABS/PATH/Ingeniarius-Castellorum/.env"
+        }
       }
     }
   }
 }
 ```
 
-Replace `/ABS/PATH` with the real clone path.
+Replace `/ABS/PATH` with the real clone path. `command` is an array (executable first, then its arguments); there is no `args` key.
 
-Ask the user to restart the Claude Code session (or run `claude mcp list` to confirm).
+Ask the user to run `opencode mcp list` to confirm the server is listed and connected.
 
 ## Step 6 — Final chat output (mandatory)
 
@@ -79,8 +82,8 @@ End the turn with this block (adapt paths to the install). List what the user mu
 
 - Clone: `<ABS>/Ingeniarius-Castellorum`
 - Binary: `<ABS>/Ingeniarius-Castellorum/bin/coolify-mcp`
-- MCP name: `ingeniarius-castellorum` (in project `.mcp.json`)
-- Restart Claude Code / `claude mcp list`, then try `coolify_get_infrastructure_overview`.
+- MCP name: `ingeniarius-castellorum` (in project `.opencode/opencode.jsonc`)
+- Run `opencode mcp list`, then try `coolify_get_infrastructure_overview`.
 
 ### Fill `<ABS>/Ingeniarius-Castellorum/.env`
 

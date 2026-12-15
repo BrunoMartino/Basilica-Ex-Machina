@@ -9,5 +9,5 @@ return [
     'minimum_target_php_version' => null,
     'directory_list' => array_merge($analysed, is_dir('vendor') ? ['vendor'] : []),
     'exclude_analysis_directory_list' => ['vendor/', 'node_modules/', '.quality/'],
-    'exclude_file_regex' => '@^(vendor|node_modules|\.quality|graphify-out)/@',
+    'exclude_file_regex' => '@(^|/)(vendor|node_modules|dist|build|coverage|\.venv|venv|\.quality|graphify-out|\.claude|\.cursor|\.opencode)/@',
 ];

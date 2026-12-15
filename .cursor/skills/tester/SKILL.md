@@ -55,7 +55,7 @@ expect(buildSearchQuery({ tag: 'urgent' })).toBe('tag:"urgent"');
 
 **No change detectors.** If only intentional decisions can fail a test — a constant's value, exact message wording, private structure — it fires on redesign and sleeps through bugs. Test the behavior that depends on the decision: not `expect(MAX_RETRIES).toBe(5)` but "a failing call is retried 5 times and the 6th attempt never happens."
 
-**Behavior, not text.** Asserting that a script, skill, or config contains an exact line proves only that the source is the source. Run scripts against controlled inputs and assert outputs, side effects, or exit codes. Documents that instruct agents are tested by the consuming agent's behavior (superpowers:writing-skills); prose for humans earns no test at all.
+**Behavior, not text.** Asserting that a script, skill, or config contains an exact line proves only that the source is the source. Run scripts against controlled inputs and assert outputs, side effects, or exit codes. Documents that instruct agents are tested by the consuming agent's behavior; prose for humans earns no test at all.
 
 **Your code, not the framework.** Test the contract your code makes at its boundaries — the route you register, the query you emit, the payload you produce. Upstream mechanics are their maintainers' tests to write (the classic: asserting your router invokes a registered handler — that is the framework's test, not yours). When upstream behavior genuinely surprised you, write one narrow characterization test naming the assumption. The same boundary applies inside your code: constructors, getters, constants, and trivial forwarding earn tests only when they validate, normalize, default, derive, enforce, or cause side effects — otherwise assert the first consumer-visible result that depends on them.
 
@@ -131,27 +131,27 @@ When a double is introduced, **answer both partner questions in the Red report**
 Copy and track progress:
 
 - [ ] Detect project language and test runner/framework; confirm deps. Install or add tooling **only after user approval**.
-- [ ] Write **exactly one** new failing unit or integration test (Red); pass both gate functions first.
-- [ ] Repeat Red until the triangulation matrix for the phase slice is covered.
-- [ ] Run the new test(s); confirm **Red** (failing as expected); report command and outcome.
+- [ ] Write the failing unit or integration tests of the phase slice (Red): **all** the tests of its triangulation matrix, each one passing both gate functions first; no production code in between (see "Three laws", law 2).
+- [ ] Run the new tests; confirm **Red** (each one failing as expected); report command and outcome.
 - [ ] Create Green handoff docs for this phase (see below) — **mandatory before any production code**.
-- [ ] Implement the **minimal** production code needed to turn tests green (Green) — own session or follow-up; use `fase{N}Task.md` as checklist.
-- [ ] **Brownfield only:** after Green verification, create `especs/tdd/refactor-fase{N}.md` (see below); do **not** apply the legacy swap in Green.
+- [ ] Implement the **minimal** production code needed to turn tests green (Green), one test at a time (see "Three laws", law 2) — own session or follow-up; use `fase{N}Task.md` as checklist.
+- [ ] **Brownfield only:** after Green verification, create `<dest>/refactor-fase{N}.md` (see below); do **not** apply the legacy swap in Green.
 - [ ] Refactor if needed without changing observable behavior (Refactor — cleans the **new** Green code only).
-- [ ] Append a row to [`especs/testsReadme.md`](../../../especs/testsReadme.md) (suite/name, purpose, path, isolated run command).
 
 ## Green handoff docs (mandatory after Red)
 
-When Red for an **implementation phase** is done, always create **both** files under `especs/tdd/` before writing production code:
+When Red for an **implementation phase** is done, always create **both** files in the destination folder `<dest>` before writing production code:
 
 | File | Purpose |
 |------|---------|
-| `especs/tdd/fase{N}.md` | Detailed step-by-step: minimal code for Green |
-| `especs/tdd/fase{N}Task.md` | Same plan as checkboxes — execution control |
+| `<dest>/fase{N}.md` | Detailed step-by-step: minimal code for Green |
+| `<dest>/fase{N}Task.md` | Same plan as checkboxes — execution control |
+
+**Destination folder (`<dest>`)**: `especs/tdd/` by default. When the caller names one — the `scultore` agent and its cinzels pass the lane folder of the wave, e.g. `especs/tdd/wave2/session/` — write there instead, creating it if missing; `refactor-fase{N}.md` goes to the same folder. Never write these files outside `<dest>`.
 
 **Language rule (no exception):** every file written under `especs/tdd/` is **always English** — titles, headings, steps, checkboxes, comments in examples — even when the prompt, plan, or chat is in another language. Product names, paths, identifiers, and quoted user answers stay verbatim. This covers `fase{N}.md`, `fase{N}Task.md`, and `refactor-fase{N}.md`.
 
-**`N`**: implementation phase number where the skill was invoked (TDD/design doc). If no explicit phase, use the next free integer in `especs/tdd/` (e.g. `fase1*` already exist → use `2`).
+**`N`**: with the default `<dest>`, the implementation phase number where the skill was invoked (TDD/design doc) or, if no explicit phase, the next free integer in `especs/tdd/` (e.g. `fase1*` already exist → use `2`). With a `<dest>` named by the caller, always the next free integer **inside that folder** (empty lane folder → `fase1`), whatever exists in `especs/tdd/` or in other lane folders.
 
 ### `fase{N}.md` — minimum content
 
@@ -159,7 +159,7 @@ When Red for an **implementation phase** is done, always create **both** files u
 2. **Red command** — how to run only these tests and confirm expected failure.
 3. **Green steps** — numbered order: files to create/change, symbols, minimal logic per step; what **not** to implement yet.
 4. **Verification** — command to confirm Green; done criteria.
-5. **Brownfield only — post-Green playbook** — after Green verification, create `especs/tdd/refactor-fase{N}.md`; do not execute the legacy swap in Green.
+5. **Brownfield only — post-Green playbook** — after Green verification, create `<dest>/refactor-fase{N}.md`; do not execute the legacy swap in Green.
 
 ### `fase{N}Task.md` — minimum content
 
@@ -171,7 +171,7 @@ Checkboxes mirroring the steps in `fase{N}.md`, one actionable line each:
 - [ ] …
 - [ ] …
 - [ ] Phase tests pass: `<command>`
-- [ ] Brownfield only: Create especs/tdd/refactor-fase{N}.md (legacy removal playbook; do not apply it in Green)
+- [ ] Brownfield only: Create <dest>/refactor-fase{N}.md (legacy removal playbook; do not apply it in Green)
 ```
 
 Rules:
@@ -191,7 +191,7 @@ Rules:
 
 **Green must not swallow the swap.** In brownfield, Green implements the new tested production (typically new modules/paths the Red tests already import). It does **not** delete legacy, rewire production callers, or "fix" old tests. [`persisted-tester`](../../../.cursor/rules/persisted-tester.mdc) still wins: existing tests are immutable; the playbook only **lists** obsolete tests for the user to remove.
 
-After Green verification passes, create `especs/tdd/refactor-fase{N}.md` (**always English**). Do **not** apply the playbook unless the user explicitly asks in that conversation.
+After Green verification passes, create `<dest>/refactor-fase{N}.md` (**always English**; same destination folder as the phase's handoff docs). Do **not** apply the playbook unless the user explicitly asks in that conversation.
 
 ### `refactor-fase{N}.md` — minimum content
 
@@ -206,8 +206,8 @@ After Green verification passes, create `especs/tdd/refactor-fase{N}.md` (**alwa
 ## Three laws (TDD)
 
 1. Production code exists only **after** a failing test exposes the need for it.
-2. Only **one** new failing unit test before new production changes (fine-grained increments).
-3. Production code stays **minimal**—just enough for the latest test(s) to pass.
+2. Red writes **all** the tests of the slice's triangulation matrix before any production change. "One at a time" belongs to Green only: turn the failing tests green **one by one** (fine-grained increments), never several in one production change.
+3. Production code stays **minimal**—just enough for the test being turned green.
 
 ## Triangulation matrix
 
@@ -280,7 +280,8 @@ Full TypeScript-heavy examples remain **guides only**. Use this repository's lan
 
 - **In scope**: unit tests and integration tests; mocks/spies only when the Principle 2 gate passes.
 - **Out of scope**: end-to-end tests unless the user requests them explicitly; applying `refactor-fase{N}.md` unless the user explicitly asks.
+- **E2E browser**: when the user requests end-to-end tests that need a headless browser, it is [Lightpanda](https://github.com/lightpanda-io/browser) (`lightpanda serve --host 127.0.0.1 --port 9222`, driven by Playwright through `chromium.connectOverCDP('ws://127.0.0.1:9222')`); Playwright's own browsers only for what Lightpanda cannot do (pixel rendering, screenshots, per-engine behavior). Never Puppeteer or Camoufox.
 
 ## Reporting
 
-Always state what automated tests ran and anything **not** run (e.g. full suite omitted for time), which triangulation axes were skipped and why, the paths `especs/tdd/fase{N}.md` + `especs/tdd/fase{N}Task.md` when Red handoff was produced, and `especs/tdd/refactor-fase{N}.md` when the brownfield playbook was written. When a double is introduced, report answers to both partner questions. Respect project harness agent rules ("report what ran and did not run").
+Always state what automated tests ran and anything **not** run (e.g. full suite omitted for time), which triangulation axes were skipped and why, the paths `<dest>/fase{N}.md` + `<dest>/fase{N}Task.md` when Red handoff was produced, and `<dest>/refactor-fase{N}.md` when the brownfield playbook was written (`<dest>` written out in full). When a double is introduced, report answers to both partner questions. Respect project harness agent rules ("report what ran and did not run").

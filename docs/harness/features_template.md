@@ -24,10 +24,10 @@ These questions are the pillar of the feature file. Without them the file cannot
 
 Whenever a new feature is suggested — by the user or by the agent during the project — the agent must ask and record the answers to:
 
-### 1 - Como descreve a feature?
-### 2 - Qual problema objetivamente ela resolve?
-### 3 - Qual a solução esperada? Quais trade-offs ela envolve?
-### 4 - Qual exemplo ou contexto temos do problema e da solução?
+### 1 - How do you describe the feature?
+### 2 - What problem does it objectively solve?
+### 3 - What is the expected solution? Which trade-offs does it involve?
+### 4 - What example or context do we have of the problem and the solution?
 
 ## Feature File Structure
 
@@ -36,58 +36,58 @@ Each `feature-{name}.md` follows this structure:
 ```markdown
 ## Feature: {Name}
 
-### Depende de
+### Depends on
 - feature-{other} (why it depends on it)
 
-### Descrição
+### Description
 [what the feature does, in user language — derived from question 1]
 
-### Problema
+### Problem
 [the problem it objectively solves — derived from question 2]
 
-### Solução e trade-offs
+### Solution and trade-offs
 [expected solution and its trade-offs — derived from question 3]
 
-### Fluxo (given/when/then)
-- Dado [precondition]
-- Quando [action]
-- Então [expected outcome]
+### Flow (given/when/then)
+- Given [precondition]
+- When [action]
+- Then [expected outcome]
 
-### Casos de erro (explícitos, não deixar implícito)
+### Error cases (explicit, never left implicit)
 - [failure] → [explicit expected behavior]
 
-### Critério de aceite (o que prova que está pronto)
-- [ ] Teste: [observable behavior that proves the feature works]
-- [ ] Teste: [failure case that must not corrupt state]
+### Acceptance criteria (what proves it is done)
+- [ ] Test: [observable behavior that proves the feature works]
+- [ ] Test: [failure case that must not corrupt state]
 
-### Exemplo / contexto
+### Example / context
 [example or context of the problem and the solution — derived from question 4; code snippets welcome]
 
-### Design Patterns (Gang of Four) Sugerido
+### Suggested Design Patterns (Gang of Four)
 - [based on the 4 answers above, the agent lists which design patterns best fit this use case]
 ```
 
-The "Critério de aceite" block is what the AI turns into automated tests — it is the verification that does not require reviewing the diff line by line.
+The "Acceptance criteria" block is what the AI turns into automated tests — it is the verification that does not require reviewing the diff line by line.
 
 ## Filled Example
 
 Asking the 4 questions for a shopping cart:
 
-1 - Como descreve esse carrinho?
+1 - How do you describe this cart?
 
-> Resposta: o usuário final, tendo escolhido os produtos desejados anteriormente nas páginas de compra, acessa o carrinho, seja por link direto ou por redirect no botão comprar do produto escolhido. No carrinho ele faz a revisão dos produtos escolhidos, da soma do valor, aplica cupons de desconto se houver, verifica valor de frete pago caso não tenha acesso ao gratuito.
+> Answer: the end user, having already chosen the products they want on the shopping pages, opens the cart, either through a direct link or through the redirect of the buy button of the chosen product. In the cart they review the chosen products and the total, apply discount coupons if they have any, and check the shipping cost when they are not entitled to free shipping.
 
-2 - Qual problema objetivamente ela resolve?
+2 - What problem does it objectively solve?
 
-> Resposta: Cliente/usuário final precisa ter uma tela para revisar/concordar com valores e produtos antes de seguir para a página de checkout.
+> Answer: The customer/end user needs a screen to review and agree with the amounts and products before moving on to the checkout page.
 
-3 - Qual solução esperada? Quais trade-offs ela envolve?
+3 - What is the expected solution? Which trade-offs does it involve?
 
-> Resposta: Produtos selecionados para comprar sempre são adicionados ao carrinho via fetch, e salvos automaticamente em um carrinho temporário nos cookies caso ele não tenha login, ou no banco de dados ligado àquele usuário, caso ele tenha feito login ou criado uma conta. O fetch é atômico, e a conexão sempre abre e fecha ao fazer a operação. Os dois principais trade-offs são o baixo TTL do cookie para clientes não logados, e um aumento imperceptível de ms no tempo de gravação de produtos e carrinho no cliente logado.
+> Answer: Products selected for purchase are always added to the cart via fetch, and saved automatically in a temporary cart in the cookies when the user is not logged in, or in the database linked to that user when they have logged in or created an account. The fetch is atomic, and the connection always opens and closes when the operation runs. The two main trade-offs are the low cookie TTL for customers who are not logged in, and an imperceptible increase of a few ms in the time to save products and cart for the logged-in customer.
 
-4 - Qual exemplo de solução aplicada?
+4 - What example of the applied solution do we have?
 
-> Resposta:
+> Answer:
 
 ```typescript
 export class DiscountStrategy {
@@ -115,29 +115,29 @@ Example of a resulting feature file (`docs/harness/features/feature-checkout.md`
 ```markdown
 ## Feature: Checkout
 
-### Depende de
-- feature-auth (usuário precisa estar logado)
+### Depends on
+- feature-auth (the user must be logged in)
 - feature-cart
 
-### Descrição
-[o que a feature faz, em linguagem de usuário]
+### Description
+[what the feature does, in user language]
 
-### Fluxo (given/when/then)
-- Dado carrinho com itens e usuário logado
-- Quando usuário confirma checkout
-- Então cria pedido, debita estoque, dispara email de confirmação
+### Flow (given/when/then)
+- Given a cart with items and a logged-in user
+- When the user confirms the checkout
+- Then it creates the order, debits the stock and sends the confirmation email
 
-### Casos de erro (explícitos, não deixar implícito)
-- Estoque insuficiente → retornar erro 409, NÃO criar pedido parcial
-- Pagamento recusado → pedido fica em status "pending_payment", não "cancelled"
+### Error cases (explicit, never left implicit)
+- Insufficient stock → return error 409, do NOT create a partial order
+- Payment declined → the order stays in status "pending_payment", not "cancelled"
 
-### Critério de aceite (o que prova que está pronto)
-- [ ] Teste: checkout com estoque OK cria pedido e debita estoque
-- [ ] Teste: checkout com estoque insuficiente não altera nada no banco
-- [ ] Teste: checkout sem login retorna 401
+### Acceptance criteria (what proves it is done)
+- [ ] Test: checkout with stock available creates the order and debits the stock
+- [ ] Test: checkout with insufficient stock changes nothing in the database
+- [ ] Test: checkout without login returns 401
 
-### Design Patterns (Gang of Four) Sugerido
-- [patterns que melhor se encaixam neste caso de uso, derivados das 4 respostas]
+### Suggested Design Patterns (Gang of Four)
+- [patterns that best fit this use case, derived from the 4 answers]
 ```
 
 ## Configuration
@@ -154,5 +154,6 @@ All design docs used by the project mandatorily derive from this features harnes
 
 - Never fill the 4 answers on the user's behalf; a feature without user answers stays pending, not fabricated.
 - Never consolidate multiple features into a single file.
-- Keep dependency references (`Depende de`) pointing to existing `feature-{name}.md` files.
+- Keep dependency references (`Depends on`) pointing to existing `feature-{name}.md` files.
+- A feature file written from the earlier Portuguese version of this template keeps its section names and stays valid: read each section by its equivalent above and never rename its headings. New files use the English names.
 - When the feature's code changes, this file must be updated first (docs → code).

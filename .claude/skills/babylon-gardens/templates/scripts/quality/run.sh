@@ -23,11 +23,16 @@ usage() {
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --stage)
-      IFS=',' read -r -a p_list <<< "${2:-}"
+      [[ -n "${2:-}" ]] || { usage; exit 2; }
+      IFS=',' read -r -a p_list <<< "$2"
       STAGES+=("${p_list[@]}")
       shift 2
       ;;
-    --path) SCOPE+=("${2:-}"); shift 2 ;;
+    --path)
+      [[ -n "${2:-}" ]] || { usage; exit 2; }
+      SCOPE+=("$2")
+      shift 2
+      ;;
     -h|--help) usage; exit 0 ;;
     *) usage; exit 2 ;;
   esac
@@ -61,6 +66,16 @@ baseline() {
 CYCLOMATIC_MAX="$(baseline cyclomatic_max 10)"
 COGNITIVE_MAX="$(baseline cognitive_max 15)"
 DUPLICATION_MAX="$(baseline duplication_max_percent 3)"
+# Lowest security severity that fails (low | medium | high). gosec and Bandit take it as a flag; Semgrep results,
+# Bandit's low findings and vulnerable NuGet packages are filtered by it in aggregate.sh.
+SECURITY_FAIL="$(baseline security_fail_severity medium | tr '[:upper:]' '[:lower:]')"
+case "$SECURITY_FAIL" in
+  low|medium|high) ;;
+  *)
+    echo "${BASELINE}: security_fail_severity must be low, medium or high (got '${SECURITY_FAIL}')" >&2
+    exit 2
+    ;;
+esac
 
 rm -rf "$OUT"
 mkdir -p "$OUT"
@@ -75,22 +90,51 @@ join_by() {
   echo "$p_out"
 }
 
-EXCLUDE_DIRS=(.git .quality node_modules vendor .venv venv dist build coverage graphify-out)
+# The one exclusion list of the Quality Run, at any depth: generated and third-party folders, plus the agent-kit
+# folders (.claude, .cursor, .opencode), which ship their own source files (skill templates, helper scripts) and
+# are not the repo's code. Stack detection and every tool below follow it; the config templates SETUP writes
+# (.jscpd.json, biome.json, .oxlintrc.json, mypy.ini, the PHP configs) carry the same folders.
+# Only Gitleaks keeps its own, shorter allowlist (.gitleaks.toml): a secret is a leak wherever it sits, so the
+# kit folders and build output are still scanned for secrets. Its scope is git's instead: findings in files
+# that are untracked and git-ignored (a local .env) are dropped, see the security stage.
+EXCLUDE_DIRS=(.git .quality node_modules vendor .venv venv dist build coverage graphify-out .claude .cursor .opencode)
+EXCLUDE_CSV="$(join_by ',' "${EXCLUDE_DIRS[@]}")"
 
-# Tracked + untracked (not ignored) files matching the given extensions.
+# Files matching the given extensions, outside EXCLUDE_DIRS: tracked + untracked (not ignored) inside a git repo,
+# every file on disk otherwise.
 list_files() {
-  local p_args=()
+  local p_args=() p_names=()
   local p_ext
-  for p_ext in "$@"; do p_args+=("*.${p_ext}"); done
-  git ls-files --cached --others --exclude-standard -- "${p_args[@]}" 2>/dev/null \
+  for p_ext in "$@"; do
+    p_args+=("*.${p_ext}")
+    p_names+=(-o -name "*.${p_ext}")
+  done
+  if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git ls-files --cached --others --exclude-standard -- "${p_args[@]}" 2>/dev/null
+  else
+    find . -type f \( "${p_names[@]:1}" \) 2>/dev/null | sed 's|^\./||'
+  fi \
     | grep -Ev "(^|/)($(join_by '|' "${EXCLUDE_DIRS[@]}"))/" \
     | while read -r p_file; do [[ -f "$p_file" ]] && echo "$p_file"; done
 }
 
+# A stack exists when its manifest sits at the repo root or the repo has a source file of its own (list_files).
+# Same rule as babylon-gardens SETUP, so RUN never asks for a CLI SETUP did not install.
 has_python() { [[ -f pyproject.toml || -f uv.lock ]] || [[ -n "$(list_files py | head -1)" ]]; }
 has_go()     { [[ -f go.mod ]] || [[ -n "$(list_files go | head -1)" ]]; }
 has_js()     { [[ -f package.json ]] || [[ -n "$(list_files ts tsx js jsx mjs cjs | head -1)" ]]; }
 has_php()    { [[ -f composer.json ]] || [[ -n "$(list_files php | head -1)" ]]; }
+# C#: a solution, a project or a source file of the repo's own. C# file lists also leave out bin/ and obj/
+# (build output).
+cs_files()   { list_files "$@" | grep -Ev '(^|/)(bin|obj)/'; }
+has_csharp() { [[ -n "$(cs_files sln slnx csproj cs | head -1)" ]]; }
+
+# Go package dirs outside EXCLUDE_DIRS. `./...` alone also takes node_modules, dist and build, so staticcheck and
+# deadcode get this list instead (gosec has its own flags, see the security stage).
+go_pkgs() {
+  go list -f '{{.Dir}}' ./... 2>/dev/null | sed "s|^${PWD}/\{0,1\}||" \
+    | grep -Ev "(^|/)($(join_by '|' "${EXCLUDE_DIRS[@]}"))(/|$)" | sed 's|^|./|'
+}
 
 wants() { [[ " ${STAGES[*]} " == *" $1 "* ]]; }
 
@@ -103,13 +147,17 @@ emit() {
     >> "${OUT}/${p_tool}.norm.jsonl"
 }
 
-# Records a missing tool as a failure so the gate stays red until SETUP runs.
+# need <bin> <tool> <stage>...: records a missing tool as a failure in every stage it serves (the report keeps
+# the requested ones), so the gate stays red until SETUP runs.
 need() {
-  local p_bin="$1" p_tool="$2" p_stage="$3"
+  local p_bin="$1" p_tool="$2" p_stage
+  shift 2
   if command -v "$p_bin" >/dev/null 2>&1; then
     return 0
   fi
-  emit "$p_tool" "$p_stage" "tool-missing" "" 0 "${p_bin} not on PATH; run babylon-gardens SETUP"
+  for p_stage in "$@"; do
+    emit "$p_tool" "$p_stage" "tool-missing" "" 0 "${p_bin} not on PATH; run babylon-gardens SETUP"
+  done
   return 1
 }
 
@@ -120,6 +168,29 @@ run() {
   shift
   "$@" > "${OUT}/${p_tool}.log" 2>&1
   echo "$?" > "${OUT}/${p_tool}.exit"
+}
+
+# findings_exit <tool> <code>...: tools with text output leave no machine report for aggregate.sh to validate.
+# When the recorded exit code is one the tool uses for "findings" and at least one finding was parsed, it is
+# cleared. Any other non-zero exit stays and becomes a tool-error: a crash, or output this script cannot parse.
+findings_exit() {
+  local p_tool="$1" p_code
+  shift
+  p_code="$(cat "${OUT}/${p_tool}.exit" 2>/dev/null || echo 0)"
+  if [[ " $* " == *" ${p_code} "* && -s "${OUT}/${p_tool}.norm.jsonl" ]]; then
+    echo 0 > "${OUT}/${p_tool}.exit"
+  fi
+}
+
+# first_config <name>...: the first config file that exists; the first name when none does, so the tool fails
+# on it (tool-error) instead of running on its defaults. The first name is the one SETUP writes, the others are
+# the ones SETUP recognises and keeps.
+first_config() {
+  local p_file
+  for p_file in "$@"; do
+    [[ -e "$p_file" ]] && { echo "$p_file"; return 0; }
+  done
+  echo "$1"
 }
 
 # "file:line:..." text output -> normalized lines.
@@ -147,46 +218,132 @@ php_paths() {
   fi
 }
 
-GO=0; PY=0; JS=0; PHP=0
+GO=0; PY=0; JS=0; PHP=0; CS=0
 has_go && GO=1
+GO_PKGS=(./...)
+if [[ $GO -eq 1 ]]; then
+  mapfile -t p_pkgs < <(go_pkgs)
+  [[ ${#p_pkgs[@]} -gt 0 ]] && GO_PKGS=("${p_pkgs[@]}")
+fi
 has_python && PY=1
 has_js && JS=1
 has_php && PHP=1
+has_csharp && CS=1
+
+# C#: every .NET command runs once per target: the repo's solutions, or its projects when it has no solution.
+CS_TARGETS=()
+CS_EXCLUDE_RE="(^|/)($(join_by '|' "${EXCLUDE_DIRS[@]}")|bin|obj)/"
+CS_PROPS="scripts/quality/dotnet/quality-gate.props"
+if [[ $CS -eq 1 ]]; then
+  mapfile -t CS_TARGETS < <(cs_files sln slnx)
+  [[ ${#CS_TARGETS[@]} -gt 0 ]] || mapfile -t CS_TARGETS < <(cs_files csproj)
+fi
+
+# dotnet_ready <tool> <stage>...: the .NET SDK is on PATH and there is something to build. Loose .cs files
+# without a solution or project cannot be analysed: that is a failure, not a pass.
+dotnet_ready() {
+  local p_tool="$1" p_stage
+  need dotnet "$@" || return 1
+  [[ ${#CS_TARGETS[@]} -gt 0 ]] && return 0
+  shift
+  for p_stage in "$@"; do
+    emit "$p_tool" "$p_stage" "tool-error" "" 0 "C# sources without a .sln, .slnx or .csproj: nothing to analyse"
+  done
+  return 1
+}
+
+# MSBuild diagnostic lines ("Origin(line,col): [subcategory] warning|error CODE: text [project]") of a build log
+# -> normalized lines, routed per rule: unused-code rules -> deadcode, CA1502 / S3776 -> complexity, the rest ->
+# static. When the build failed and at least one diagnostic explains it, the exit code is cleared; a failed
+# build without a parsed diagnostic stays a tool-error.
+emit_msbuild() {
+  local p_tool="$1"
+  jq -Rc --arg tool "$p_tool" --arg root "${PWD}/" '
+    capture("^\\s*(?:(?<origin>[^:]*?)\\s*:\\s+)?(?:[A-Za-z][A-Za-z ]*\\s)?(?<cat>warning|error)(?:\\s+(?<code>[^\\s:]+))?\\s*:\\s*(?<text>.*)$"; "i")
+    | ((.origin // "") | capture("^(?<file>.*?)(?:\\((?<line>[0-9]+)[0-9,-]*\\))?$")) as $at
+    | ((.code // "msbuild") | ascii_upcase) as $code
+    | {tool:$tool,
+       stage:(if ($code | IN("IDE0005", "IDE0051", "IDE0052", "IDE0060")) then "deadcode"
+              elif ($code | IN("CA1502", "S3776")) then "complexity"
+              else "static" end),
+       rule:(.code // "msbuild"), severity:(.cat | ascii_downcase),
+       file:(if ($at.file | test("[/.]")) then ($at.file | ltrimstr($root)) else "" end),
+       line:(($at.line // "0") | tonumber),
+       message:(.text | sub("\\s*\\[[^\\[\\]]*\\]\\s*$"; ""))}
+  ' "${OUT}/${p_tool}.log" > "${OUT}/${p_tool}.all.jsonl" 2> /dev/null
+  if [[ -s "${OUT}/${p_tool}.all.jsonl" ]]; then
+    echo 0 > "${OUT}/${p_tool}.exit"
+    jq -c --arg re "$CS_EXCLUDE_RE" 'select(.file | test($re) | not)' "${OUT}/${p_tool}.all.jsonl" >> "${OUT}/${p_tool}.norm.jsonl"
+  fi
+  rm -f "${OUT}/${p_tool}.all.jsonl"
+}
 
 # ---------------------------------------------------------------- format
 if wants format; then
   if [[ $GO -eq 1 ]] && need gofmt gofmt format; then
     mapfile -t p_go < <(list_files go)
     if [[ ${#p_go[@]} -gt 0 ]]; then
-      gofmt -l "${p_go[@]}" 2>"${OUT}/gofmt.log" | while read -r p_f; do
-        emit gofmt format gofmt "$p_f" 0 "file is not gofmt-formatted"
-      done
+      # gofmt -l exits 0 with files listed; a non-zero exit is a file it could not parse.
+      gofmt -l "${p_go[@]}" > "${OUT}/gofmt.out" 2> "${OUT}/gofmt.log"
+      echo "$?" > "${OUT}/gofmt.exit"
+      while read -r p_f; do
+        [[ -n "$p_f" ]] && emit gofmt format gofmt "$p_f" 0 "file is not gofmt-formatted"
+      done < "${OUT}/gofmt.out"
     fi
   fi
   if [[ $PY -eq 1 ]] && need ruff ruff-format format; then
-    ruff format --check . 2>&1 | sed -n 's/^Would reformat: //p' | while read -r p_f; do
-      emit ruff-format format ruff-format "$p_f" 0 "file is not ruff-formatted"
-    done
+    run ruff-format ruff format --check --extend-exclude "$EXCLUDE_CSV" .
+    # One file per diagnostic: " --> <file>:<line>:<col>" (current Ruff) or "Would reformat: <file>" (older Ruff).
+    # Exit 1 = files to reformat; exit 1 with no file parsed means the output changed again -> tool-error.
+    sed -n -e 's/^Would reformat: //p' -e 's/^ *--> \(.*\):[0-9][0-9]*:[0-9][0-9]*$/\1/p' "${OUT}/ruff-format.log" \
+      | sort -u | while read -r p_f; do
+        emit ruff-format format ruff-format "$p_f" 0 "file is not ruff-formatted"
+      done
+    findings_exit ruff-format 1
   fi
   if [[ $JS -eq 1 ]] && need biome biome-format format; then
     run biome-format biome format --no-errors-on-unmatched --reporter=sarif --reporter-file="${OUT}/biome-format.sarif" .
   fi
   if [[ $PHP -eq 1 ]] && need php-cs-fixer php-cs-fixer format; then
-    php-cs-fixer fix --dry-run --format=json --show-progress=none --config=.php-cs-fixer.dist.php \
+    php-cs-fixer fix --dry-run --format=json --show-progress=none \
+      --config="$(first_config .php-cs-fixer.dist.php .php-cs-fixer.php)" \
       > "${OUT}/php-cs-fixer.json" 2> "${OUT}/php-cs-fixer.log"
     echo "$?" > "${OUT}/php-cs-fixer.exit"
+  fi
+  if [[ $CS -eq 1 ]] && dotnet_ready dotnet-format format; then
+    # One JSON report per target, merged into dotnet-format.json without the files under excluded folders.
+    # --verify-no-changes exits non-zero when a file would change; a non-zero exit with an empty report is a
+    # workspace that did not load, so no merged report is left and aggregate.sh files a tool-error.
+    mkdir -p "${OUT}/dotnet-format"
+    : > "${OUT}/dotnet-format.log"
+    p_rc=0; p_i=0
+    for p_t in "${CS_TARGETS[@]}"; do
+      p_i=$((p_i + 1))
+      dotnet format "$p_t" --verify-no-changes --report "${OUT}/dotnet-format/${p_i}.json" \
+        >> "${OUT}/dotnet-format.log" 2>&1 || p_rc=$?
+    done
+    echo "$p_rc" > "${OUT}/dotnet-format.exit"
+    if compgen -G "${OUT}/dotnet-format/*.json" > /dev/null \
+      && jq -s 'add // []' "${OUT}"/dotnet-format/*.json > "${OUT}/dotnet-format.all.json" 2>> "${OUT}/dotnet-format.log"; then
+      if [[ $p_rc -eq 0 || "$(jq '[.[].FileChanges[]?] | length' "${OUT}/dotnet-format.all.json")" -gt 0 ]]; then
+        jq --arg root "${PWD}/" --arg re "$CS_EXCLUDE_RE" \
+          'map(select(((.FilePath // .FileName // "") | ltrimstr($root)) | test($re) | not))' \
+          "${OUT}/dotnet-format.all.json" > "${OUT}/dotnet-format.json"
+      fi
+    fi
+    rm -f "${OUT}/dotnet-format.all.json"
   fi
 fi
 
 # ---------------------------------------------------------------- static analysis
 if wants static; then
   if [[ $GO -eq 1 ]] && need staticcheck staticcheck static; then
-    staticcheck -f sarif -checks "inherit,-U1000" ./... > "${OUT}/staticcheck.sarif" 2> "${OUT}/staticcheck.log"
+    staticcheck -f sarif -checks "inherit,-U1000" "${GO_PKGS[@]}" > "${OUT}/staticcheck.sarif" 2> "${OUT}/staticcheck.log"
     echo "$?" > "${OUT}/staticcheck.exit"
   fi
   if [[ $PY -eq 1 ]]; then
     if need ruff ruff-check static; then
-      run ruff-check ruff check --output-format sarif --output-file "${OUT}/ruff-check.sarif" .
+      run ruff-check ruff check --extend-exclude "$EXCLUDE_CSV" --output-format sarif --output-file "${OUT}/ruff-check.sarif" .
     fi
     if need mypy mypy static; then
       mypy --output json . > "${OUT}/mypy.jsonl" 2> "${OUT}/mypy.log"
@@ -206,34 +363,110 @@ if wants static; then
 fi
 
 # PHPStan runs once; aggregate.sh routes its unused-code and cognitive-complexity rules to their stages.
-if [[ $PHP -eq 1 ]] && { wants static || wants deadcode || wants complexity; } && need phpstan phpstan static; then
+if [[ $PHP -eq 1 ]] && { wants static || wants deadcode || wants complexity; } \
+  && need phpstan phpstan static deadcode complexity; then
   phpstan analyse --error-format=json --no-progress --memory-limit=1G > "${OUT}/phpstan.json" 2> "${OUT}/phpstan.log"
   echo "$?" > "${OUT}/phpstan.exit"
 fi
 
+# dotnet build runs once per target for the same three stages (emit_msbuild routes the rules). --no-incremental:
+# an up-to-date project prints no diagnostics. -warnaserror: every warning fails the build, so a build that fails
+# without a parsed diagnostic is caught. The gate's rule severities and the CA1502 threshold come from
+# scripts/quality/dotnet/ (written by SETUP), imported only here through CustomAfterMicrosoftCommonProps.
+if [[ $CS -eq 1 ]] && { wants static || wants deadcode || wants complexity; } \
+  && dotnet_ready dotnet-build static deadcode complexity; then
+  if [[ ! -f "$CS_PROPS" ]]; then
+    for p_stage in static deadcode complexity; do
+      emit dotnet-build "$p_stage" "tool-missing" "" 0 "${CS_PROPS} not found; run babylon-gardens SETUP"
+    done
+  else
+    : > "${OUT}/dotnet-build.log"
+    p_rc=0
+    for p_t in "${CS_TARGETS[@]}"; do
+      dotnet build "$p_t" --no-incremental -warnaserror --nologo -clp:NoSummary \
+        -p:EnforceCodeStyleInBuild=true "-p:CustomAfterMicrosoftCommonProps=${PWD}/${CS_PROPS}" \
+        >> "${OUT}/dotnet-build.log" 2>&1 || p_rc=$?
+    done
+    echo "$p_rc" > "${OUT}/dotnet-build.exit"
+    emit_msbuild dotnet-build
+  fi
+fi
+
 # ---------------------------------------------------------------- security
+# Secrets count in the files git tracks or does not ignore. `gitleaks dir` reads the whole tree, so findings in
+# files that are untracked and git-ignored (a local .env) are dropped from its report here; a committed or an
+# untracked, not ignored file still fails. Outside a git repository every finding stays.
+gitleaks_scope() {
+  local p_sarif="${OUT}/gitleaks.sarif" p_file p_ignored
+  local p_found=()
+  git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
+  jq -e . "$p_sarif" >/dev/null 2>&1 || return 0
+  while IFS= read -r -d '' p_file; do
+    p_found+=("$p_file")
+  done < <(jq -j '[.runs[]?.results[]?.locations[]?.physicalLocation.artifactLocation.uri // empty]
+                  | unique | .[] | ., "\u0000"' "$p_sarif")
+  [[ ${#p_found[@]} -gt 0 ]] || return 0
+  p_ignored="$(git --literal-pathspecs ls-files -z --others --ignored --exclude-standard -- "${p_found[@]}" 2>/dev/null \
+    | jq -Rs 'split("\u0000") | map(select(length > 0))')"
+  [[ -n "$p_ignored" && "$p_ignored" != "[]" ]] || return 0
+  jq --argjson ignored "$p_ignored" \
+    '.runs[]?.results |= map(select((.locations[0].physicalLocation.artifactLocation.uri // "") as $f | $ignored | index($f) | not))' \
+    "$p_sarif" > "${p_sarif}.scoped" && mv "${p_sarif}.scoped" "$p_sarif"
+}
+
 if wants security; then
   if need gitleaks gitleaks security; then
     run gitleaks gitleaks dir . --config .gitleaks.toml --redact --no-banner --exit-code 0 \
       --report-format sarif --report-path "${OUT}/gitleaks.sarif"
+    gitleaks_scope
   fi
   if need semgrep semgrep security; then
     mapfile -t p_configs < <(baseline 'semgrep_configs | join("\n")' "p/default")
     p_args=()
     for p_c in "${p_configs[@]}"; do p_args+=(--config "$p_c"); done
-    run semgrep semgrep scan "${p_args[@]}" --metrics=off --quiet --severity WARNING --severity ERROR \
-      --sarif --output "${OUT}/semgrep.sarif" .
+    for p_dir in "${EXCLUDE_DIRS[@]}"; do p_args+=(--exclude "$p_dir"); done
+    # No --severity filter: it only knows INFO/WARNING/ERROR and drops the rules rated LOW/MEDIUM/HIGH/CRITICAL.
+    # aggregate.sh applies security_fail_severity to the SARIF level of each rule instead.
+    run semgrep semgrep scan "${p_args[@]}" --metrics=off --quiet --sarif --output "${OUT}/semgrep.sarif" .
   fi
   if [[ $GO -eq 1 ]] && need gosec gosec security; then
-    run gosec gosec -quiet -severity medium -exclude-dir=vendor -fmt sarif -out "${OUT}/gosec.sarif" ./...
+    # gosec walks the tree itself and reports full paths only with `./...`. Its -exclude-dir matches by substring,
+    # so dist, build, coverage and venv are left out of the flags (they would also drop `builder/`, `distance/`...).
+    p_args=()
+    for p_dir in "${EXCLUDE_DIRS[@]}"; do
+      case "$p_dir" in dist|build|coverage|venv) ;; *) p_args+=("-exclude-dir=${p_dir}") ;; esac
+    done
+    run gosec gosec -quiet -severity "$SECURITY_FAIL" "${p_args[@]}" -fmt sarif -out "${OUT}/gosec.sarif" ./...
   fi
   if [[ $PY -eq 1 ]] && need bandit bandit security; then
-    run bandit bandit -r . -ll -q -f sarif -o "${OUT}/bandit.sarif" \
-      -x "./.venv,./venv,./node_modules,./vendor,./tests,./.quality"
+    # Test folders stay out of Bandit only (asserts and fixtures are noise there).
+    mapfile -t p_py < <(list_files py | grep -Ev '(^|/)tests/')
+    if [[ ${#p_py[@]} -gt 0 ]]; then
+      run bandit bandit --severity-level "$SECURITY_FAIL" -q -f sarif -o "${OUT}/bandit.sarif" "${p_py[@]}"
+    fi
   fi
   if [[ $JS -eq 1 ]] && need biome biome-security security; then
     run biome-security biome lint --no-errors-on-unmatched --only=security \
       --reporter=sarif --reporter-file="${OUT}/biome-security.sarif" .
+  fi
+  if [[ $CS -eq 1 ]] && dotnet_ready dotnet-vulnerable security; then
+    # Known-vulnerable NuGet packages, one JSON report per target merged into dotnet-vulnerable.json. The list
+    # needs a restored project (the SDK restores by itself only from .NET 10 on), hence the explicit restore.
+    mkdir -p "${OUT}/dotnet-vulnerable"
+    : > "${OUT}/dotnet-vulnerable.log"
+    p_rc=0; p_i=0
+    for p_t in "${CS_TARGETS[@]}"; do
+      p_i=$((p_i + 1))
+      { dotnet restore "$p_t" >> "${OUT}/dotnet-vulnerable.log" 2>&1 \
+        && dotnet list "$p_t" package --vulnerable --include-transitive --format json \
+          > "${OUT}/dotnet-vulnerable/${p_i}.json" 2>> "${OUT}/dotnet-vulnerable.log"; } || p_rc=$?
+    done
+    if ! { compgen -G "${OUT}/dotnet-vulnerable/*.json" > /dev/null \
+      && jq -s . "${OUT}"/dotnet-vulnerable/*.json > "${OUT}/dotnet-vulnerable.json" 2>> "${OUT}/dotnet-vulnerable.log"; }; then
+      rm -f "${OUT}/dotnet-vulnerable.json"
+      [[ $p_rc -eq 0 ]] && p_rc=1
+    fi
+    echo "$p_rc" > "${OUT}/dotnet-vulnerable.exit"
   fi
 fi
 
@@ -241,26 +474,37 @@ fi
 if wants deadcode; then
   if [[ $GO -eq 1 ]]; then
     if need deadcode deadcode deadcode; then
-      run deadcode deadcode -test ./...
+      # deadcode exits 0 with findings; a non-zero exit is a package it could not load.
+      run deadcode deadcode -test "${GO_PKGS[@]}"
       emit_text deadcode deadcode unreachable "${OUT}/deadcode.log"
-      rm -f "${OUT}/deadcode.exit"
     fi
     if need staticcheck staticcheck-u1000 deadcode; then
-      staticcheck -f sarif -checks U1000 ./... > "${OUT}/staticcheck-u1000.sarif" 2> "${OUT}/staticcheck-u1000.log"
+      staticcheck -f sarif -checks U1000 "${GO_PKGS[@]}" > "${OUT}/staticcheck-u1000.sarif" 2> "${OUT}/staticcheck-u1000.log"
       echo "$?" > "${OUT}/staticcheck-u1000.exit"
     fi
   fi
   if [[ $PY -eq 1 ]] && need vulture vulture deadcode; then
-    run vulture vulture . --min-confidence 80 --exclude ".venv,venv,node_modules,vendor,.quality"
-    emit_text vulture deadcode unused "${OUT}/vulture.log"
-    rm -f "${OUT}/vulture.exit"
+    mapfile -t p_py < <(list_files py)
+    if [[ ${#p_py[@]} -gt 0 ]]; then
+      # Vulture exits 3 when it reports dead code; 1 and 2 are invalid input or arguments.
+      run vulture vulture "${p_py[@]}" --min-confidence 80
+      emit_text vulture deadcode unused "${OUT}/vulture.log"
+      findings_exit vulture 3
+    fi
   fi
   if [[ $JS -eq 1 && -f package.json ]] && need knip knip deadcode; then
     knip --reporter json --no-progress --no-exit-code > "${OUT}/knip.json" 2> "${OUT}/knip.log"
     echo "$?" > "${OUT}/knip.exit"
+    # Knip has no path flag: drop what it reports under EXCLUDE_DIRS.
+    if jq -e . "${OUT}/knip.json" >/dev/null 2>&1; then
+      jq --arg re "(^|/)($(join_by '|' "${EXCLUDE_DIRS[@]}"))/" \
+        '.files |= ((. // []) | map(select(test($re) | not)))
+         | .issues |= ((. // []) | map(select((.file // "") | test($re) | not)))' \
+        "${OUT}/knip.json" > "${OUT}/knip.filtered" && mv "${OUT}/knip.filtered" "${OUT}/knip.json"
+    fi
   fi
   if [[ $PHP -eq 1 ]] && need phpmd phpmd-unused deadcode; then
-    run phpmd-unused phpmd "$(php_paths)" sarif unusedcode --exclude vendor --reportfile "${OUT}/phpmd-unused.sarif"
+    run phpmd-unused phpmd "$(php_paths)" sarif unusedcode --exclude "$EXCLUDE_CSV" --reportfile "${OUT}/phpmd-unused.sarif"
   fi
 fi
 
@@ -272,34 +516,37 @@ if wants complexity; then
       for p_pair in "gocyclo:cyclomatic:${CYCLOMATIC_MAX}" "gocognit:cognitive:${COGNITIVE_MAX}"; do
         IFS=':' read -r p_bin p_kind p_max <<< "$p_pair"
         need "$p_bin" "$p_bin" complexity || continue
-        "$p_bin" -over "$p_max" "${p_go[@]}" > "${OUT}/${p_bin}.log" 2>&1
+        # Exit 1 = functions over the threshold, or a file the tool could not parse (nothing is listed then).
+        run "$p_bin" "$p_bin" -over "$p_max" "${p_go[@]}"
         # "<complexity> <pkg> <func> <file>:<line>:<col>"
         while read -r p_score _ p_func p_pos; do
           [[ "$p_score" =~ ^[0-9]+$ ]] || continue
           emit "$p_bin" complexity "$p_kind" "${p_pos%%:*}" "$(echo "$p_pos" | cut -d: -f2)" \
             "${p_kind} complexity of ${p_func} is ${p_score} (max ${p_max})"
         done < "${OUT}/${p_bin}.log"
+        findings_exit "$p_bin" 1
       done
     fi
   fi
   if [[ $PY -eq 1 ]]; then
-    if need radon radon complexity; then
-      radon cc -j -e ".venv/*,venv/*,node_modules/*,vendor/*" . > "${OUT}/radon.json" 2> "${OUT}/radon.log"
+    mapfile -t p_py < <(list_files py)
+    if [[ ${#p_py[@]} -gt 0 ]] && need radon radon complexity; then
+      radon cc -j "${p_py[@]}" > "${OUT}/radon.json" 2> "${OUT}/radon.log"
       echo "$?" > "${OUT}/radon.exit"
     fi
-    if need complexipy complexipy complexity; then
-      run complexipy complexipy . --max-complexity-allowed "$COGNITIVE_MAX" --failed --quiet \
-        --output-format sarif --output "${OUT}/complexipy.sarif" \
-        --exclude ".venv" --exclude "venv" --exclude "node_modules" --exclude "vendor"
+    if [[ ${#p_py[@]} -gt 0 ]] && need complexipy complexipy complexity; then
+      run complexipy complexipy "${p_py[@]}" --max-complexity-allowed "$COGNITIVE_MAX" --failed --quiet \
+        --output-format sarif --output "${OUT}/complexipy.sarif"
     fi
   fi
   # Oxlint: cyclomatic (`eslint/complexity`) + cognitive (`sonarjs/cognitive-complexity`); Biome keeps format/lint/security.
   if [[ $JS -eq 1 ]] && need oxlint oxlint complexity; then
-    oxlint -c .oxlintrc.json -f sarif . > "${OUT}/oxlint.sarif" 2> "${OUT}/oxlint.log"
+    oxlint -c "$(first_config .oxlintrc.json .oxlintrc.jsonc oxlint.config.ts)" -f sarif . \
+      > "${OUT}/oxlint.sarif" 2> "${OUT}/oxlint.log"
     echo "$?" > "${OUT}/oxlint.exit"
   fi
   if [[ $PHP -eq 1 ]] && need phpmd phpmd-complexity complexity; then
-    run phpmd-complexity phpmd "$(php_paths)" sarif phpmd.xml --exclude vendor --reportfile "${OUT}/phpmd-complexity.sarif"
+    run phpmd-complexity phpmd "$(php_paths)" sarif phpmd.xml --exclude "$EXCLUDE_CSV" --reportfile "${OUT}/phpmd-complexity.sarif"
   fi
 fi
 
@@ -348,6 +595,14 @@ if wants tests; then
     p_cmd="$(test_cmd php "$p_default")"
     [[ -n "$p_cmd" ]] && run_tests tests-php "$p_cmd"
   fi
+  if [[ $CS -eq 1 ]]; then
+    p_default=""
+    for p_t in ${CS_TARGETS[@]+"${CS_TARGETS[@]}"}; do
+      p_default="${p_default:+${p_default} && }dotnet test $(printf '%q' "$p_t")"
+    done
+    p_cmd="$(test_cmd csharp "$p_default")"
+    [[ -n "$p_cmd" ]] && run_tests tests-csharp "$p_cmd"
+  fi
 fi
 
 # ---------------------------------------------------------------- report
@@ -357,4 +612,5 @@ p_scope="$(printf '%s\n' "${SCOPE[@]+"${SCOPE[@]}"}" | jq -R . | jq -cs 'map(sel
   --scope "$p_scope" \
   --cyclomatic-max "$CYCLOMATIC_MAX" \
   --cognitive-max "$COGNITIVE_MAX" \
-  --duplication-max "$DUPLICATION_MAX"
+  --duplication-max "$DUPLICATION_MAX" \
+  --security-severity "$SECURITY_FAIL"

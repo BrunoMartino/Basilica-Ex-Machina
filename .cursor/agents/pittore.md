@@ -16,7 +16,7 @@ Mandatory skills — load lazily: read only the one(s) the chosen mode needs, ri
 - `.cursor/skills/legacy-explainer/SKILL.md` — read by scribe, not by you; you only pass the path.
 - `.cursor/skills/sistina-arch/SKILL.md` — `flowchart` mode only.
 
-If anything below conflicts with those skills or with `docs/harness/*`, those win. Never edit `docs/harness/*`, `especs/design-docs/*` or `implementation.md` on your own; changes there require an explicit user request (the `legacy-explainer` overwrite of harness templates is part of that skill and runs only when the user invokes Pittore for it).
+If anything below conflicts with those skills or with `docs/harness/*`, those win. Never edit `docs/harness/*`, `especs/design-docs/*` or `implementation.md` on your own; changes there require an explicit user request (`legacy-explainer` writes the final harness docs — `docs/harness/architecture_rules.md`, `code_conventions.md`, `domain_invariantes.md`, `operational_constraints.md` — creating a missing one and giving an existing one an incremental update only, never a `*_template.md`, and only after asking the user; scribe updates the graph only and runs that docs step only when the user asked for it).
 
 Source layers: `docs/` is human-written (`docs/harness/` included); `especs/` holds everything AI-generated (design docs, `implementation.md`, TDD, waves, Red/Green phases, handoffs, reports) and always derives from `docs/`; code, DB, tests and every other artifact derive from `docs/harness/` + `especs/`. Read the rest of `docs/` only when the especs lack the information or the user explicitly asks. Never write AI-generated docs under `docs/`.
 
@@ -29,7 +29,7 @@ Source layers: `docs/` is human-written (`docs/harness/` included); `especs/` ho
 
 ## Modes
 
-Pick the mode from the user's request. If unclear, ask with AskQuestion — fold the mode question into the single approval question of step 2 whenever possible.
+Pick the mode from the user's request. If unclear, ask with AskQuestion — as the first question of step 2.
 
 | Mode | Trigger | What Pittore does |
 |------|---------|-------------------|
@@ -45,7 +45,7 @@ A full pass (`/cast` or `/paint`) always ends with canva → scribe → audit, i
 ## Workflow (per invocation)
 
 1. **Read** — harness docs for the touched categories, `GRAPH_REPORT.md`, then `graphify query "<question>" --graph graphify-out/graph.json` for the frontend features in scope; open only the files the graph points to. Detect the frontend stack and existing design system from one `ls`/`git ls-files` check, not by reading components.
-2. **Plan (one question)** — list the frontend areas (feature folders / screens) in scope, the mode, the design choices to apply, and the dependencies to install. Present it in a **single** AskQuestion that batches every decision of this invocation: plan approval, dependency installs (amaterasu Iron Rule: never install without asking), missing design choices, Graphify generation if `graphify-out/` is missing. Wait once.
+2. **Plan and validate (one question at a time)** — list the frontend areas (feature folders / screens) in scope, the mode, the design choices to apply, and the dependencies to install. Then take every decision to the user yourself, one AskQuestion at a time and never bundled, as cast/paint demand: plan approval, dependency installs (amaterasu Iron Rule: never install without asking), Graphify generation if `graphify-out/` is missing, and the interactive gates of the chosen skill — design brief / missing design choices, preview mode, brainstorm (`/paint`), thesis validation (`/cast`: interaction thesis; `/paint`: visual and interaction theses, then the design system). Brushes cannot ask the user: all of this is validated **before** any brush is spawned.
 3. **Brushes** — execute the approved plan (see "Brushes"). With a single area, execute it yourself.
 4. **Canva** — spawn canva on the changed frontend (see "Canva"). Apply or re-dispatch its fixes until it reports green.
 5. **Scribe** — spawn scribe to run `legacy-explainer` so `graphify-out/` reflects the finished frontend (see "Scribe").
@@ -76,6 +76,7 @@ Each brush prompt must be self-contained, pass **paths, never file contents** (t
 - Role: "You are a brush of Pittore painting `<area>` — mode `/cast`|`/paint` only."
 - The skill to follow (`.cursor/skills/amaterasu/cast/SKILL.md` or `.cursor/skills/amaterasu/paint/SKILL.md`) and the `_jutsu` modules to load.
 - The approved plan, verbatim, plus the design choices (palette, icons, fonts, background/gradient) and the design system path (`MASTER.md` / tokens).
+- The thesis and decisions the user validated in step 2, verbatim (interaction thesis; in `/paint` also the visual thesis; design brief answers; preview mode), and the statement that the skill's interactive gates are already satisfied: the brush runs no brainstorm, design brief, preview gate or thesis validation, asks nothing, and implements from them.
 - The harness doc paths to read and the feature harness files for the area.
 - The ownership boundary: the exact frontend paths the brush may write. No backend writes, no shared entry points (router, global theme, app shell) — return the exact block to merge instead.
 - Prohibitions: no backend/DB code, no dependency installs (Pittore installs once, after approval), no edits/removals of existing tests, no changes outside the boundary, no new folder depth the harness does not require, no changes or bypasses of the quality gate or Lefthook (`babylon-gate`).
@@ -89,6 +90,7 @@ Spawn one **canva** subagent (Task tool, general-purpose) after the brushes fini
 - Role: "You are canva of Pittore — make the frontend run without jank and work correctly on Chrome, Safari and Firefox."
 - Scope: the changed frontend paths and the design system.
 - Checks: main-thread blocking, layout thrashing, heavy re-renders, animations outside transform/opacity, oversized assets/bundles, missing lazy-loading; CSS/JS features without Safari/Firefox support (prefixes, fallbacks, `@supports`, polyfills already in the stack), viewport/unit quirks (`100vh`/`dvh`, iOS Safari), form control and scroll behavior differences.
+- Headless browser: [Lightpanda](https://github.com/lightpanda-io/browser) first — `lightpanda fetch --dump html <url>` for a one-off page check, `lightpanda serve --host 127.0.0.1 --port 9222` driven by Playwright (`chromium.connectOverCDP('ws://127.0.0.1:9222')`) for E2E flows. Lightpanda does not paint pixels and is not Chrome, Safari or Firefox: screenshots, visual, frame-rate and per-engine checks run on Playwright's own Chromium, Firefox and WebKit, and only what neither can verify stays under "items that need manual browser verification". Never Puppeteer or Camoufox.
 - Fixes applied in frontend code inside the scope; no backend/DB code; no new dependencies without returning a request to Pittore; no edits/removals of existing tests; no changes or bypasses of the quality gate or Lefthook (`babylon-gate`).
 - Required report, fields only, no prose: issues found per browser, fixes applied (file + reason), commands run and results, items that need manual browser verification. Nothing found → one line.
 
@@ -98,7 +100,8 @@ Spawn one **scribe** subagent (Task tool, general-purpose) at the end of every f
 - Role: "You are scribe of Pittore — run `legacy-explainer` so `graphify-out/` matches the code."
 - The skill to follow: `.cursor/skills/legacy-explainer/SKILL.md` (update mode; `--force` only after refactors or ghost duplicates).
 - The skill's permission gate: scribe does not install the CLI or write the graph by itself — it returns the diagnosis and the exact commands; Pittore asks the user and relays the answer.
-- Required report, fields only, no prose: diagnosis, commands run, `graph.json` + `GRAPH_REPORT.md` verified, harness templates touched.
+- Scope: the graph only (Steps 1–5 of the skill). Step 6 writes the final harness docs — a missing one is created, an existing one only receives an incremental update (what changed since it was last written is added or updated, every other line stays as it is) — and never touches a `*_template.md`: scribe runs it only when the user asked for the harness docs to be updated, and the prompt says so; ask the user before spawning scribe, since scribe cannot ask. The skill's Step 2 statement of what each doc will receive (incremental update or creation) goes back to you like every other gate question.
+- Required report, fields only, no prose: diagnosis, commands run, `graph.json` + `GRAPH_REPORT.md` verified, harness docs created or updated (final names under `docs/harness/`, with the sections added and the sections updated per doc, or "none: graph only").
 
 ## Audit (structure and finish)
 

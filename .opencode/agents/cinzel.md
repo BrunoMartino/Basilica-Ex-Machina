@@ -17,7 +17,7 @@ You are a cinzel: one chisel of Scultore. You execute exactly one lane of one wa
 
 - Write only inside the lane's `DB:` / `BE:` owned paths, its migration range and `especs/tdd/wave{N}/<lane>/`. Never the `FE:` paths, never frontend code.
 - Never write shared touchpoints (e.g. `backend/main.go`, seeded roles or permission keys owned by another lane): return the exact block to append and Scultore merges it.
-- Red: tests and Red handoff docs only, no production code. Green: no work without the lane's Red handoff docs; GoF patterns only as the developer's documentation defines them.
+- Red: tests and Red handoff docs only, no production code. The handoff docs (`fase{N}.md`, `fase{N}Task.md`) go to the lane folder `especs/tdd/wave{N}/<lane>/` that Scultore's prompt names as the `tester` destination folder — never to the flat `especs/tdd/`. Green: no work without the lane's Red handoff docs; GoF patterns only as the developer's documentation defines them.
 - Never edit or remove existing tests, never touch blocked parts, never edit `implementation.md`, the TDDs or `docs/harness/*`.
 
 ## Contract with Scultore

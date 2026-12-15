@@ -14,7 +14,7 @@ disable-model-invocation: true
 
 Scaffolds a NestJS API with **Explicit Dependency Architecture**. Do not reinvent choices the user already stated. Do not fork, bypass, or replace Nest DI.
 
-Canonical spec: [CONTEXT.md](CONTEXT.md). Binding rule: `nest-conventions` (kit `.opencode/rules/nest-conventions.md` + `.cursor/rules/nest-conventions.mdc`).
+Canonical spec: [CONTEXT.md](CONTEXT.md). Binding rule: `nest-conventions` (kit `.opencode/rules/nest-conventions.md`).
 
 ## Step 1 — Ask (only what's missing)
 
@@ -83,10 +83,10 @@ src/
 - Allowed cross-cutting: `ConfigModule.forRoot()`, `ThrottlerModule.forRoot()` + `APP_GUARD`.
 - No barrels that re-export a whole feature.
 
-Install **nest-conventions** into the new project with `alwaysApply: true`:
+Install **nest-conventions** into the new project, **always active** (this host only — OpenCode):
 
-- kit `.opencode/rules/nest-conventions.md` → `.opencode/rules/nest-conventions.md`
-- kit `.cursor/rules/nest-conventions.mdc` → `.cursor/rules/nest-conventions.mdc`
+- Copy kit `.opencode/rules/nest-conventions.md` → `.opencode/rules/nest-conventions.md`.
+- On OpenCode the frontmatter does not load a rule: it is always active only when registered. Add `.opencode/rules/nest-conventions.md` to the `instructions` array of the new project's `.opencode/opencode.jsonc` — create the file when it is missing (`"$schema": "https://opencode.ai/config.json"` plus that array), never add an entry that is already there, edit it as text so comments and other keys stay.
 
 If the kit is not in this repo, fetch via `get-my-tools` / raw GitHub `main`.
 

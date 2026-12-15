@@ -109,7 +109,7 @@ Foundation module. Loaded by every creative skill invocation.
 
 ## Performance
 
-- Animate **only** `transform` + `opacity`
+- Animate `transform` + `opacity` by default; `filter: blur()` and `clip-path` only in the enter/exit recipes below that list them (Krehel, Cinematic)
 - `will-change` sparingly; remove after animation
 - JS: `requestAnimationFrame`, not timers for visuals
 - Scroll: `animation-timeline` > `IntersectionObserver` > scroll listeners

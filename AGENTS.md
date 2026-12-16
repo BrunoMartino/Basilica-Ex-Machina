@@ -21,12 +21,14 @@ Rules are binding. The always-on rules are injected into every session — prima
 | `api-pydantic-schemas.md` | **on demand** | Explicit Pydantic request/response models (Python APIs) |
 | `python-uv-package-manager.md` | **on demand** | `uv` only for Python packages and environments |
 | `nest-conventions.md` | **on demand** | NestJS conventions |
+| `raster-boundaries.md` | **on demand** | Image generation never renders text; final logos, charts and diagrams are vector work |
 
 On-demand rules are read, in full, before planning or editing when their condition holds:
 
 - `.opencode/rules/nest-conventions.md` — the target is Nest (`@nestjs/core` in the dependencies, or a root `CONTEXT.md` marked AI-First).
 - `.opencode/rules/python-uv-package-manager.md` — the target has Python of its own (`pyproject.toml`, `uv.lock`, `requirements*.txt` or `*.py` outside `.claude/`, `.cursor/`, `.opencode/`).
 - `.opencode/rules/api-pydantic-schemas.md` — that Python target exposes an API.
+- `.opencode/rules/raster-boundaries.md` — the task generates or edits a raster image (the `affresco` skills).
 
 If a rule file listed here is missing, say so and proceed only with what exists. Never invent a rule.
 
@@ -61,7 +63,7 @@ Primary agents are started **only by the user** (agent switcher, or `opencode ru
 |---------------|------|-------------------------|
 | `inventore` | Ideation: the Schizzo in `especs/scuola/` (`scuola` skill) | `astrolabio` (web research), `avversario` (adversarial lens) |
 | `scultore` | DB + Backend waves from `especs/design-docs/implementation.md`: Red (`tester`) → Green (`design-patterns-coder`) | `cinzel` (one lane, one phase) |
-| `pittore` | Frontend (`amaterasu` cast/paint), Graphify, `sistina-arch`, harness audit | `brush` (one frontend area), `canva` (performance + browsers), `scribe` (`legacy-explainer`) |
+| `pittore` | Frontend (`amaterasu` cast/paint, `affresco` for the images it needs), Graphify, `sistina-arch`, harness audit | `brush` (one frontend area), `canva` (performance + browsers), `scribe` (`legacy-explainer`) |
 | `ingegnere` | Quality and security gate (`babylon-gardens`), fixes across the codebase | `squadra` (one audit, findings only) |
 
 Sub-agent rules:
@@ -77,7 +79,7 @@ The built-in `build` and `plan` agents stay available for everything else and ob
 
 ## 4. Skills (`.opencode/skills/`)
 
-Skills are loaded lazily: read `.opencode/skills/<name>/SKILL.md` (or load it with the `skill` tool) right before the first step that needs it, never all upfront. Grouped skills live below their group folder. `controspia`: one level down for `owasp-audit`, `api-audit`, `container-audit`, `finding-triage` and `incident-triage` (`.opencode/skills/controspia/<skill>/SKILL.md`), two levels down for the offensive skills `osint-recon`, `recon`, `red-legio` and `web-pentest` (`.opencode/skills/controspia/offensive/<skill>/SKILL.md`) and for `.opencode/skills/controspia/report/security-comms/SKILL.md`. `amaterasu`: `.opencode/skills/amaterasu/{cast,paint,sugoi}/SKILL.md`; `amaterasu/_jutsu/*` are internal modules, loaded only when cast, paint or sugoi ask for them.
+Skills are loaded lazily: read `.opencode/skills/<name>/SKILL.md` (or load it with the `skill` tool) right before the first step that needs it, never all upfront. Grouped skills live below their group folder. `controspia`: one level down for `owasp-audit`, `api-audit`, `container-audit`, `finding-triage` and `incident-triage` (`.opencode/skills/controspia/<skill>/SKILL.md`), two levels down for the offensive skills `osint-recon`, `recon`, `red-legio` and `web-pentest` (`.opencode/skills/controspia/offensive/<skill>/SKILL.md`) and for `.opencode/skills/controspia/report/security-comms/SKILL.md`. `amaterasu`: `.opencode/skills/amaterasu/{cast,paint,sugoi}/SKILL.md`; `amaterasu/_jutsu/*` are internal modules, loaded only when cast, paint or sugoi ask for them. `affresco`: `.opencode/skills/affresco/{briefing,install}/SKILL.md`; the other files of the folder (`instructions-example.md`, `quality-example.md`, `symptom-fixes.md`, `install/connections.md`) are lookups, read one section at a time when `briefing` or `install` asks for them. `affresco-briefing` creates and edits raster images under the `raster-boundaries` rule and is called by the user, by `pittore` or by `amaterasu` cast and paint; `affresco-install` connects the image generator.
 
 ## 5. Tool names
 

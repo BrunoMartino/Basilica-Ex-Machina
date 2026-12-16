@@ -95,6 +95,8 @@ Accept aliases: folder names, rule and agent filenames without extension, and bu
 
 An agent asked for by name on OpenCode comes with the sub-agent files it spawns (section 3 of the remote `AGENTS.md` maps them, e.g. `scultore` → `cinzel`); say so in the confirmation line.
 
+A skill asked for by name comes with the rule it obeys: `affresco` → the `raster-boundaries` rule, installed in the host's rules folder and, on OpenCode, registered as a conditional rule; say so in the confirmation line.
+
 ## Step 3 — Inventory source repo (read-only)
 
 Source repository:

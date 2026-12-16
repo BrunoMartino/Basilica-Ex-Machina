@@ -60,6 +60,16 @@ All three: one component; no new visual identity; nothing downstream needs syste
 
 Announce: "Running paint light. Say so for full pipeline."
 
+## Images and vectors (affresco)
+
+When the interface needs a picture that does not exist yet (hero photograph, illustration, product shot, texture, background, icon exploration), orchestrate the `affresco` skills instead of leaving a placeholder or improvising a prompt.
+
+- Read `.opencode/skills/affresco/briefing/SKILL.md` and call it with the brief as fields: use (the layout slot), exact pixels, palette and look from the tokens and the validated thesis, where copy will sit. Affresco asks nothing when called this way; take the gaps it returns to the user, one question at a time.
+- `.opencode/rules/raster-boundaries.md` binds this skill too. No text inside an image: copy stays live in the layout, over the reserved area affresco reports. Logos, icons, charts and diagrams are vectors: build them as SVG or code from the tokens; affresco gives at most an exploration image to redraw.
+- Ask before the first generation (a connected generator may cost money). No generator connected: affresco returns prompts only; tell the user that `affresco-install` connects one.
+- `affresco` not installed: say so and continue without generated images.
+- Brush of Pittore: a brush generates nothing. Pittore runs affresco first and passes the asset paths.
+
 ## Preview gate
 
 Same as cast: A Canvas/HTML | B live preview | C inline. Ask once. Throwaway.

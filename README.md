@@ -255,4 +255,4 @@ A pasta `drafts/` contém rascunhos em elaboração e **não** faz parte do kit 
 
 ## Licença
 
-Defina a licença adequada ao copiar este kit para os seus repositórios.
+[MIT](LICENSE) © 2026 Bruno Martino.

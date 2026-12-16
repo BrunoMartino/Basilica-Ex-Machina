@@ -1,0 +1,19 @@
+# SHA-256 of every release binary setup.sh downloads, keyed <tool>/<version>/<release asset>.
+# setup.sh refuses a download that is missing here or does not match. Bumping a *_VERSION in setup.sh
+# means adding the new hashes (from the project's checksums file or the GitHub release asset digest).
+47736ec15b894e29a3d3a8e7b550dd2ae47416dcc588371794783735608edf50  lefthook/2.1.14/lefthook_2.1.14_Linux_arm64.gz
+2be3187101b3a2edd5edf8b546aa2e3820531c517b4cd0216601a9c06f07c42d  lefthook/2.1.14/lefthook_2.1.14_Linux_x86_64.gz
+398e6a23dfe2de3fc113e091dd4b592795cc8f1665acf5501856858b8056d686  lefthook/2.1.14/lefthook_2.1.14_MacOS_arm64.gz
+9e304cad12b3785bf45ba6085fa6a91ed45f6ff6e7dabd50cb6834959caef06a  lefthook/2.1.14/lefthook_2.1.14_MacOS_x86_64.gz
+b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5  gitleaks/8.30.1/gitleaks_8.30.1_darwin_arm64.tar.gz
+dfe101a4db2255fc85120ac7f3d25e4342c3c20cf749f2c20a18081af1952709  gitleaks/8.30.1/gitleaks_8.30.1_darwin_x64.tar.gz
+e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080  gitleaks/8.30.1/gitleaks_8.30.1_linux_arm64.tar.gz
+551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks/8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb451495870f  jq/1.8.2/jq-linux-amd64
+8b85c817833814ddca00a144c33705546355afccf0cf39b188f3cdb48b852309  jq/1.8.2/jq-linux-arm64
+e94b266e3c26690550006abe63152b782280f4e14374accdf04cbde844f00bc0  jq/1.8.2/jq-macos-amd64
+2d75340ba57a4b4b4c8708a21c2dc8e958a48aaa8bba13b27f77f6e4c0eca07e  jq/1.8.2/jq-macos-arm64
+3d1194d0a7b720315fb6f8cbafeb5b18ca7100c3e635e8ce82ef46b315de9c0e  biome/2.5.14/biome-darwin-arm64
+b331448d7afb592cc4674e9bd6905eae5e79f5dd9b34b61b44803a6b7a91b801  biome/2.5.14/biome-darwin-x64
+50ac7f598985e21b15da57e5d87da0f7ab0c163e6f78eb6d4690309827d77ef8  biome/2.5.14/biome-linux-arm64
+290c1c85deeaf01310d9187306060b53961574856a7e34f59d9662562e6f19fe  biome/2.5.14/biome-linux-x64

@@ -31,13 +31,15 @@ PHP_CS_FIXER_VERSION="3.95.27"
 PHPSTAN_VERSION="2.2.16"
 PHPSTAN_EXTENSION_INSTALLER_VERSION="1.4.3"
 COGNITIVE_COMPLEXITY_VERSION="1.2.0"
-PHAN_VERSION="6.0.7"          # PHP >= 8.1; falls back to Phan 5 on PHP 8.0
+PHAN_VERSION="6.0.7"          # PHP >= 8.1
+PHAN5_VERSION="5.5.2"         # fallback for PHP 8.0
 PHPMD_VERSION="2.15.0"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TEMPLATE_DIR="$(cd "${SCRIPT_DIR}/../templates" && pwd)"
 BIN_DIR="${QUALITY_GATE_BIN_DIR:-${HOME}/.local/bin}"
 TOOLS_DIR="${QUALITY_GATE_TOOLS_DIR:-${HOME}/.local/share/quality-gate}"
+CHECKSUMS_FILE="${SCRIPT_DIR}/checksums.sha256"
 
 FORCE=0
 GIT_HOOKS=0
@@ -132,9 +134,26 @@ fail() {
   FAILED+=("$*")
 }
 
+sha256_of() {
+  if have sha256sum; then sha256sum "$1" | cut -d' ' -f1
+  elif have shasum; then shasum -a 256 "$1" | cut -d' ' -f1
+  else echo "neither sha256sum nor shasum found: cannot verify downloads" >&2; return 1
+  fi
+}
+
+# download <url> <dest> <key>: fetch a release binary and check it against its SHA-256 in CHECKSUMS_FILE.
+# Fails closed: a key with no pinned hash, or a hash that does not match, fails and removes the download.
 download() {
-  local p_url="$1" p_dest="$2"
-  curl -fsSL --retry 2 "$p_url" -o "$p_dest"
+  local p_url="$1" p_dest="$2" p_key="$3" p_want p_got
+  p_want="$(awk -v k="$p_key" '$2 == k { print $1 }' "$CHECKSUMS_FILE" 2>/dev/null)"
+  [[ -n "$p_want" ]] || { echo "no pinned SHA-256 for ${p_key} in ${CHECKSUMS_FILE}" >&2; return 1; }
+  curl -fsSL --retry 2 "$p_url" -o "$p_dest" || return 1
+  p_got="$(sha256_of "$p_dest")" || { rm -f "$p_dest"; return 1; }
+  if [[ "$p_got" != "$p_want" ]]; then
+    rm -f "$p_dest"
+    echo "SHA-256 mismatch for ${p_key}: expected ${p_want}, got ${p_got}" >&2
+    return 1
+  fi
 }
 
 # Smoke test of an installed CLI: it runs. `--version` everywhere, except the three Go tools that have no such
@@ -153,11 +172,40 @@ smoke() {
   esac
 }
 
-# Planned or real install of one CLI: install_cli <bin> <description> <function>
+# Version text of a CLI: its `--version` output. The Go tools are read from the module build info
+# `go version -m` finds in the binary: deadcode, gocyclo and gocognit have no `--version`, and a gosec built
+# with `go install` reports `dev`.
+version_text() {
+  local p_bin="$1"
+  case "$p_bin" in
+    staticcheck|deadcode|gocyclo|gocognit|gosec) have go && go version -m "$(command -v "$p_bin")" 2>/dev/null ;;
+    *) "$p_bin" --version 2>&1 ;;
+  esac
+}
+
+# pinned_on_path <bin> <version>...: the CLI on PATH reports one of the pinned versions (leading `v` ignored).
+pinned_on_path() {
+  local p_bin="$1" p_text p_ver
+  shift
+  p_text="$(version_text "$p_bin" || true)"
+  for p_ver in "$@"; do
+    p_ver="${p_ver#v}"
+    grep -Eq "(^|[^0-9.])${p_ver//./\\.}([^0-9]|$)" <<<"$p_text" && return 0
+  done
+  return 1
+}
+
+# Planned or real install of one CLI: install_cli <bin> <description> <function> <pinned version>...
+# A CLI already on PATH is kept; when it does not report a pinned version, SETUP warns (never reinstalls).
 install_cli() {
   local p_bin="$1" p_desc="$2" p_fn="$3"
+  shift 3
   if have "$p_bin"; then
-    echo "  = ${p_bin} (already on PATH)"
+    if pinned_on_path "$p_bin" "$@"; then
+      echo "  = ${p_bin} (already on PATH)"
+    else
+      echo "  ~ ${p_bin} (already on PATH, kept) — warning: not the pinned $*; the gate may differ from other machines"
+    fi
     return 0
   fi
   if [[ $PLAN -eq 1 ]]; then
@@ -175,14 +223,15 @@ install_cli() {
 # ------------------------------------------------------------------ installers
 
 install_lefthook() {
-  local p_os p_arch p_tmp
+  local p_os p_arch p_tmp p_asset
   p_os="$(os_name)"; p_arch="$(arch_name)"
   if have mise && mise use -g "lefthook@${LEFTHOOK_VERSION}"; then return 0; fi
   [[ "$p_os" == unsupported || "$p_arch" == unsupported ]] && return 1
   [[ "$p_os" == linux ]] && p_os=Linux || p_os=MacOS
   [[ "$p_arch" == x64 ]] && p_arch=x86_64
+  p_asset="lefthook_${LEFTHOOK_VERSION}_${p_os}_${p_arch}.gz"
   p_tmp="$(mktemp)"
-  download "https://github.com/evilmartians/lefthook/releases/download/v${LEFTHOOK_VERSION}/lefthook_${LEFTHOOK_VERSION}_${p_os}_${p_arch}.gz" "$p_tmp" \
+  download "https://github.com/evilmartians/lefthook/releases/download/v${LEFTHOOK_VERSION}/${p_asset}" "$p_tmp" "lefthook/${LEFTHOOK_VERSION}/${p_asset}" \
     && gunzip -c "$p_tmp" > "${BIN_DIR}/lefthook" && chmod +x "${BIN_DIR}/lefthook"
   local p_rc=$?
   rm -f "$p_tmp"
@@ -190,34 +239,45 @@ install_lefthook() {
 }
 
 install_gitleaks() {
-  local p_os p_arch p_tmp p_dir
+  local p_os p_arch p_tmp p_dir p_asset
   p_os="$(os_name)"; p_arch="$(arch_name)"
   if have mise && mise use -g "gitleaks@${GITLEAKS_VERSION}"; then return 0; fi
   [[ "$p_os" == unsupported || "$p_arch" == unsupported ]] && return 1
+  p_asset="gitleaks_${GITLEAKS_VERSION}_${p_os}_${p_arch}.tar.gz"
   p_tmp="$(mktemp)"; p_dir="$(mktemp -d)"
-  download "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_${p_os}_${p_arch}.tar.gz" "$p_tmp" \
+  download "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${p_asset}" "$p_tmp" "gitleaks/${GITLEAKS_VERSION}/${p_asset}" \
     && tar -xzf "$p_tmp" -C "$p_dir" && install -m 0755 "${p_dir}/gitleaks" "${BIN_DIR}/gitleaks"
   local p_rc=$?
   rm -rf "$p_tmp" "$p_dir"
   return $p_rc
 }
 
+# install_release_bin <bin> <url> <checksum key>: a bare release binary, verified, then installed on BIN_DIR.
+install_release_bin() {
+  local p_bin="$1" p_url="$2" p_key="$3" p_tmp
+  p_tmp="$(mktemp)"
+  download "$p_url" "$p_tmp" "$p_key" && install -m 0755 "$p_tmp" "${BIN_DIR}/${p_bin}"
+  local p_rc=$?
+  rm -f "$p_tmp"
+  return "$p_rc"
+}
+
 install_jq() {
-  local p_os p_arch
+  local p_os p_arch p_asset
   p_os="$(os_name)"; p_arch="$(arch_name)"
   [[ "$p_os" == unsupported || "$p_arch" == unsupported ]] && return 1
   [[ "$p_os" == darwin ]] && p_os=macos
   [[ "$p_arch" == x64 ]] && p_arch=amd64
-  download "https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}/jq-${p_os}-${p_arch}" "${BIN_DIR}/jq" \
-    && chmod +x "${BIN_DIR}/jq"
+  p_asset="jq-${p_os}-${p_arch}"
+  install_release_bin jq "https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}/${p_asset}" "jq/${JQ_VERSION}/${p_asset}"
 }
 
 install_biome() {
-  local p_os p_arch
+  local p_os p_arch p_asset
   p_os="$(os_name)"; p_arch="$(arch_name)"
   [[ "$p_os" == unsupported || "$p_arch" == unsupported ]] && return 1
-  download "https://github.com/biomejs/biome/releases/download/%40biomejs%2Fbiome%40${BIOME_VERSION}/biome-${p_os}-${p_arch}" "${BIN_DIR}/biome" \
-    && chmod +x "${BIN_DIR}/biome"
+  p_asset="biome-${p_os}-${p_arch}"
+  install_release_bin biome "https://github.com/biomejs/biome/releases/download/%40biomejs%2Fbiome%40${BIOME_VERSION}/${p_asset}" "biome/${BIOME_VERSION}/${p_asset}"
 }
 
 uv_tool() {
@@ -235,7 +295,7 @@ go_tool() {
 npm_tool() {
   local p_pkg="$1"
   have npm || { echo "node/npm runtime not found" >&2; return 1; }
-  npm install --global --silent --no-fund --no-audit "$p_pkg"
+  npm install --global --no-fund "$p_pkg"
 }
 
 # Oxlint + eslint-plugin-sonarjs live in one isolated npm project under TOOLS_DIR; the `oxlint` on PATH
@@ -245,7 +305,8 @@ install_oxlint() {
   local p_dir="${TOOLS_DIR}/js/oxlint"
   mkdir -p "$p_dir"
   [[ -f "${p_dir}/package.json" ]] || echo '{"private": true}' > "${p_dir}/package.json"
-  npm install --prefix "$p_dir" --silent --no-fund --no-audit \
+  # Not --silent: npm's audit summary of the isolated project stays visible.
+  npm install --prefix "$p_dir" --no-fund \
     "oxlint@${OXLINT_VERSION}" "eslint-plugin-sonarjs@${SONARJS_VERSION}" || return 1
   cat > "${BIN_DIR}/oxlint" <<EOF
 #!/usr/bin/env bash
@@ -292,8 +353,8 @@ i_phpstan() {
 # Phan 6 needs PHP >= 8.1; Phan 5 covers PHP 8.0. Without ext-ast, run.sh uses the polyfill parser.
 i_phan() {
   composer_tool phan phan "phan/phan:${PHAN_VERSION}" \
-    || { echo "phan ${PHAN_VERSION} rejects this PHP; trying ^5" >&2
-         composer_tool phan phan "phan/phan:^5"; }
+    || { echo "phan ${PHAN_VERSION} rejects this PHP; trying ${PHAN5_VERSION}" >&2
+         composer_tool phan phan "phan/phan:${PHAN5_VERSION}"; }
 }
 i_phpmd()        { composer_tool phpmd phpmd "phpmd/phpmd:${PHPMD_VERSION}"; }
 
@@ -398,39 +459,39 @@ echo "CLIs -> ${BIN_DIR}:"
 have semgrep || have uv || fail "uv not found: Semgrep (security stage, every stack) is installed with \`uv tool\`; runtimes are never installed by SETUP"
 have jscpd || have npm || fail "node/npm not found: jscpd (duplication stage, every stack) is installed with \`npm -g\`; runtimes are never installed by SETUP"
 
-install_cli lefthook "Lefthook ${LEFTHOOK_VERSION} (release binary)" install_lefthook
-install_cli gitleaks "Gitleaks ${GITLEAKS_VERSION} (release binary)" install_gitleaks
-install_cli jq "jq ${JQ_VERSION} (release binary)" install_jq
-install_cli semgrep "Semgrep ${SEMGREP_VERSION} (uv tool)" i_semgrep
-install_cli jscpd "jscpd ${JSCPD_VERSION} (npm -g)" i_jscpd
+install_cli lefthook "Lefthook ${LEFTHOOK_VERSION} (release binary)" install_lefthook "$LEFTHOOK_VERSION"
+install_cli gitleaks "Gitleaks ${GITLEAKS_VERSION} (release binary)" install_gitleaks "$GITLEAKS_VERSION"
+install_cli jq "jq ${JQ_VERSION} (release binary)" install_jq "$JQ_VERSION"
+install_cli semgrep "Semgrep ${SEMGREP_VERSION} (uv tool)" i_semgrep "$SEMGREP_VERSION"
+install_cli jscpd "jscpd ${JSCPD_VERSION} (npm -g)" i_jscpd "$JSCPD_VERSION"
 
 if [[ $GO -eq 1 ]]; then
   have gofmt || fail "gofmt not found: install the Go toolchain (runtimes are never installed by SETUP)"
-  install_cli staticcheck "staticcheck ${STATICCHECK_VERSION} (go install)" i_staticcheck
-  install_cli deadcode "deadcode x/tools ${X_TOOLS_VERSION} (go install)" i_deadcode
-  install_cli gocyclo "gocyclo ${GOCYCLO_VERSION} (go install)" i_gocyclo
-  install_cli gocognit "gocognit ${GOCOGNIT_VERSION} (go install)" i_gocognit
-  install_cli gosec "gosec ${GOSEC_VERSION} (go install)" i_gosec
+  install_cli staticcheck "staticcheck ${STATICCHECK_VERSION} (go install)" i_staticcheck "$STATICCHECK_VERSION"
+  install_cli deadcode "deadcode x/tools ${X_TOOLS_VERSION} (go install)" i_deadcode "$X_TOOLS_VERSION"
+  install_cli gocyclo "gocyclo ${GOCYCLO_VERSION} (go install)" i_gocyclo "$GOCYCLO_VERSION"
+  install_cli gocognit "gocognit ${GOCOGNIT_VERSION} (go install)" i_gocognit "$GOCOGNIT_VERSION"
+  install_cli gosec "gosec ${GOSEC_VERSION} (go install)" i_gosec "$GOSEC_VERSION"
 fi
 if [[ $PY -eq 1 ]]; then
-  install_cli ruff "Ruff ${RUFF_VERSION} (uv tool)" i_ruff
-  install_cli mypy "mypy ${MYPY_VERSION} (uv tool)" i_mypy
-  install_cli vulture "Vulture ${VULTURE_VERSION} (uv tool)" i_vulture
-  install_cli radon "Radon ${RADON_VERSION} (uv tool)" i_radon
-  install_cli complexipy "complexipy ${COMPLEXIPY_VERSION} (uv tool)" i_complexipy
-  install_cli bandit "Bandit ${BANDIT_VERSION} + SARIF (uv tool)" i_bandit
+  install_cli ruff "Ruff ${RUFF_VERSION} (uv tool)" i_ruff "$RUFF_VERSION"
+  install_cli mypy "mypy ${MYPY_VERSION} (uv tool)" i_mypy "$MYPY_VERSION"
+  install_cli vulture "Vulture ${VULTURE_VERSION} (uv tool)" i_vulture "$VULTURE_VERSION"
+  install_cli radon "Radon ${RADON_VERSION} (uv tool)" i_radon "$RADON_VERSION"
+  install_cli complexipy "complexipy ${COMPLEXIPY_VERSION} (uv tool)" i_complexipy "$COMPLEXIPY_VERSION"
+  install_cli bandit "Bandit ${BANDIT_VERSION} + SARIF (uv tool)" i_bandit "$BANDIT_VERSION"
 fi
 if [[ $JS -eq 1 ]]; then
-  install_cli biome "Biome ${BIOME_VERSION} (release binary)" install_biome
-  install_cli knip "Knip ${KNIP_VERSION} (npm -g)" i_knip
-  install_cli oxlint "Oxlint ${OXLINT_VERSION} + eslint-plugin-sonarjs ${SONARJS_VERSION} (isolated npm project)" install_oxlint
+  install_cli biome "Biome ${BIOME_VERSION} (release binary)" install_biome "$BIOME_VERSION"
+  install_cli knip "Knip ${KNIP_VERSION} (npm -g)" i_knip "$KNIP_VERSION"
+  install_cli oxlint "Oxlint ${OXLINT_VERSION} + eslint-plugin-sonarjs ${SONARJS_VERSION} (isolated npm project)" install_oxlint "$OXLINT_VERSION"
 fi
 if [[ $PHP -eq 1 ]]; then
   have php || fail "php not found: install PHP (runtimes are never installed by SETUP)"
-  install_cli php-cs-fixer "PHP-CS-Fixer ${PHP_CS_FIXER_VERSION} (isolated composer project)" i_php_cs_fixer
-  install_cli phpstan "PHPStan ${PHPSTAN_VERSION} + cognitive-complexity ${COGNITIVE_COMPLEXITY_VERSION} (isolated composer project)" i_phpstan
-  install_cli phan "Phan ${PHAN_VERSION} (isolated composer project)" i_phan
-  install_cli phpmd "PHPMD ${PHPMD_VERSION} (isolated composer project)" i_phpmd
+  install_cli php-cs-fixer "PHP-CS-Fixer ${PHP_CS_FIXER_VERSION} (isolated composer project)" i_php_cs_fixer "$PHP_CS_FIXER_VERSION"
+  install_cli phpstan "PHPStan ${PHPSTAN_VERSION} + cognitive-complexity ${COGNITIVE_COMPLEXITY_VERSION} (isolated composer project)" i_phpstan "$PHPSTAN_VERSION"
+  install_cli phan "Phan ${PHAN_VERSION} (isolated composer project)" i_phan "$PHAN_VERSION" "$PHAN5_VERSION"
+  install_cli phpmd "PHPMD ${PHPMD_VERSION} (isolated composer project)" i_phpmd "$PHPMD_VERSION"
 fi
 
 if [[ $CS -eq 1 ]]; then

@@ -15,8 +15,6 @@ description: >-
 
 # Babylon Gardens
 
-Adapted from [newsand/LeonardoDev-Toolkit](https://github.com/newsand/LeonardoDev-Toolkit) (`quality-gate`), expanded to Go, Python, JS/TS, PHP and C# with the Ingegnere toolchain.
-
 Two modes. Never add these CLIs to `pyproject.toml` / `package.json` / `go.mod` / `composer.json` / `*.csproj`.
 
 | Mode | When | What |
@@ -51,7 +49,7 @@ Run from the **target repo** root:
 
 Env: `QUALITY_GATE_BIN_DIR` (default `~/.local/bin`), `QUALITY_GATE_TOOLS_DIR` (default `~/.local/share/quality-gate`, isolated composer projects for the PHP tools). Linux/macOS; on Windows run it from WSL or Git Bash.
 
-Versions are pinned at the top of `setup.sh`. A CLI already on PATH is skipped; every installed CLI is smoke-tested (`--version`; `deadcode -h` and `gocyclo` / `gocognit` on an empty directory, since those three have no `--version`) and a CLI that does not run is reported as an error. `--plan` creates nothing, the bin directory included; the "add it to PATH" warning is checked against the PATH SETUP was started with.
+Versions are pinned at the top of `setup.sh`. Release binaries (Lefthook, Gitleaks, jq, Biome) are checked against their SHA-256 in `scripts/checksums.sha256` before install; a missing entry or a mismatch fails the install (bumping one of those versions means adding its hashes there). npm installs keep npm's audit on. A CLI already on PATH is kept: `=` when it reports the pinned version, `~` with a warning when it does not (SETUP never reinstalls it; the Go tools are read with `go version -m`); every installed CLI is smoke-tested (`--version`; `deadcode -h` and `gocyclo` / `gocognit` on an empty directory, since those three have no `--version`) and a CLI that does not run is reported as an error. `--plan` creates nothing, the bin directory included; the "add it to PATH" warning is checked against the PATH SETUP was started with.
 
 ### Stack detection → CLIs
 
@@ -68,7 +66,7 @@ Always: Lefthook, Gitleaks, jq (release binaries), Semgrep (`uv tool`), jscpd (`
 
 Cross-language: Gitleaks (secrets), Semgrep (security), jscpd (duplication).
 
-¹ Phan 6 runs on PHP ≥ 8.1; SETUP falls back to Phan 5 on PHP 8.0. Without the `ast` extension, `run.sh` passes `--allow-polyfill-parser`. The analysed PHP version is inferred from `composer.json` (`require.php`).
+¹ Phan 6 runs on PHP ≥ 8.1; SETUP falls back to Phan 5 (pinned `PHAN5_VERSION`) on PHP 8.0. Without the `ast` extension, `run.sh` passes `--allow-polyfill-parser`. The analysed PHP version is inferred from `composer.json` (`require.php`).
 
 ² Oxlint owns JS/TS complexity and runs **together with Biome**: Biome keeps format, lint and security; Oxlint runs only the two complexity rules (every other category is off in `.oxlintrc.json`). Oxlint and `eslint-plugin-sonarjs` live in one isolated npm project under `QUALITY_GATE_TOOLS_DIR/js/oxlint`; the `oxlint` on PATH is a wrapper that sets `NODE_PATH` so the `sonarjs` JS plugin resolves. An `oxlint` already on PATH is kept and must resolve `eslint-plugin-sonarjs` itself, otherwise the complexity stage reports a `tool-error`.
 

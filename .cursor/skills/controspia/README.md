@@ -2,8 +2,6 @@
 
 Conjunto fechado de **skills de cibersegurança** incorporadas neste toolkit: auditoria de código e infraestrutura, resposta a incidentes, triagem de findings, operações ofensivas autorizadas e comunicação de segurança.
 
-Não é o catálogo completo do projecto de origem — só as skills escolhidas para este harness (ver [Origem e licença](#origem-e-licença)).
-
 [English](README-ENG.md)
 
 ## Estrutura
@@ -19,10 +17,9 @@ controspia/
 │   ├── recon/            # Enumeração de superfície de ataque
 │   ├── osint-recon/      # Inteligência de fontes abertas
 │   ├── web-pentest/      # Pentest web black-box / grey-box
-│   └── red-legio/        # Engajamento de red team (ex-`red-team-engagement`)
+│   └── red-legio/        # Engajamento de red team
 ├── report/
 │   └── security-comms/   # Traduzir segurança para audiências não técnicas
-├── LICENSE               # MIT (projecto de origem)
 └── README.md / README-ENG.md
 ```
 
@@ -122,8 +119,6 @@ Três destas skills (`recon`, `web-pentest`, `red-legio`) abrem com uma verifica
 
 **Quando não usar.** Se o objectivo é "encontrar vulnerabilidades", use `web-pentest` ou uma skill de auditoria. É a skill com a postura de recusa mais forte do bloco.
 
-> Renomeada a partir de `red-team-engagement` no projecto de origem: a pasta e o campo `name` do `SKILL.md` são `red-legio`. Invoque por esse nome.
-
 ## `report/` — comunicação
 
 ### `report/security-comms` — traduzir segurança para quem decide
@@ -136,10 +131,6 @@ Três destas skills (`recon`, `web-pentest`, `red-legio`) abrem com uma verifica
 
 ## Referências a skills não incluídas
 
-Os `SKILL.md` mantêm o texto original e citam skills do catálogo de origem que **não** foram trazidas — entre outras: `dependency-audit`, `cloud-audit`, `iam-audit`, `siem-detection`, `disk-forensics`, `breach-patterns`, `soc-operations`, `threat-hunting`, `vuln-research`, `threat-modeling`, `secrets-audit`, `prompt-injection`, `privacy-engineering`, `pci-audit`, `hipaa-audit`, `ai-risk-management`, `csf-mapping`.
+Os `SKILL.md` citam skills que **não** fazem parte deste kit — entre outras: `dependency-audit`, `cloud-audit`, `iam-audit`, `siem-detection`, `disk-forensics`, `breach-patterns`, `soc-operations`, `threat-hunting`, `vuln-research`, `threat-modeling`, `secrets-audit`, `prompt-injection`, `privacy-engineering`, `pci-audit`, `hipaa-audit`, `ai-risk-management`, `csf-mapping`.
 
 Quando uma dessas aparecer, trate-a como sugestão de leitura e não como skill invocável. Dois têm equivalente local parcial: `dependency-audit` → a verificação rápida A06 da `owasp-audit`; `secrets-audit` → o stage Gitleaks do quality gate `babylon-gardens`. As restantes não têm equivalente neste kit.
-
-## Origem e licença
-
-Skills adaptadas de [briiirussell/cybersecurity-skills](https://github.com/briiirussell/cybersecurity-skills) — MIT License, © 2026 Bri Russell (ver [LICENSE](LICENSE)). Alterações neste harness: selecção parcial do catálogo, reorganização em `offensive/` e `report/`, e a renomeação `red-team-engagement` → `red-legio`.

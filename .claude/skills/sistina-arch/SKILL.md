@@ -10,8 +10,6 @@ description: >-
   graphic mirror of what was built, or an HTML diagram of the codebase.
 disable-model-invocation: true
 license: MIT
-metadata:
-  based_on: tt-a1i/archify (MIT)
 ---
 
 # Sistina Arch

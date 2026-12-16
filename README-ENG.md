@@ -255,4 +255,4 @@ The `drafts/` folder holds work-in-progress drafts and is **not** part of the st
 
 ## License
 
-Set an appropriate license when you copy this kit into your repositories.
+[MIT](LICENSE) © 2026 Bruno Martino.
